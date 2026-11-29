@@ -270,3 +270,15 @@
  .registerSplit .folderIndex{margin-top:0}
  .registerSplit .folderList{grid-template-columns:1fr}
 }
+
+.records{list-style:none;padding:0;margin:0 0 24px;border-top:2px solid #297185;container-type:inline-size}
+.record{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px 20px;padding:18px 4px;border-bottom:1px solid #d9e4e6}
+.recordIdentity{min-width:0}.recordTitle{display:block;text-align:left;background:transparent;border:0;padding:0;color:#133f51;font-size:16px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+.recordTitle:hover{text-decoration:underline}.recordMeta{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px;font-size:12px;color:#4c6470;overflow-wrap:anywhere}
+.record .reviewCell{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;grid-column:1}
+.record .reviewCell small{margin:0;font-size:12px}
+.recordActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;grid-column:2;grid-row:1/3}
+.attachmentGroup .records{border-top-color:#ceb135}
+@container(max-width:650px){.record{grid-template-columns:minmax(0,1fr);gap:10px}.recordActions{grid-row:auto;grid-column:1}}
+.registerSplit{display:block}.folderIndex .folderList{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+@media(max-width:480px){.toolbar{grid-template-columns:1fr}.toolbar .search{width:100%}.toolbar>button{justify-self:start}}

@@ -30,7 +30,8 @@ try {
   console.log(`LAYOUT_STEP ${width}x${height}: documents, scroll and sidebar`);
   await page.setViewport({width,height});
   await page.goto((process.env.TEST_BASE_URL||'http://localhost:3100')+'/?view=documents',{waitUntil:'networkidle0'});
-  await page.waitForSelector('tbody tr');
+  await page.waitForSelector('ul[aria-label="Daftar dokumen"] li');
+  assert(await page.$eval('ul[aria-label="Daftar dokumen"]',el=>el.scrollWidth<=el.clientWidth+1),'Register needs horizontal scrolling');
   await page.evaluate(()=>window.scrollTo(0,700));
   const layout=await page.evaluate(()=>{
    const sidebar=document.querySelector('aside'),nav=sidebar.querySelector('nav'),logout=sidebar.querySelector('[aria-label="Keluar"]');

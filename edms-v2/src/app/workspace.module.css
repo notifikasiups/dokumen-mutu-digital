@@ -181,3 +181,33 @@
 .serviceLaunch button:focus-visible{outline:3px solid #f4cf33}
 .homeColumns .panel{margin:0}
 @media(max-width:1000px){.homeColumns{grid-template-columns:1fr}.serviceLaunch{padding:20px}.serviceLaunch>svg{display:none}.serviceLaunch p{max-width:none;margin-bottom:14px}.mapShortcut{margin-top:14px}}
+
+/* Quiet navigation and a single reading column for the working area. */
+.shell{background:#f2f5f4}.workspace{min-width:0}
+.main{max-width:1380px;margin-inline:auto;width:100%}
+.topbar{background:#163d49;color:#e6f1f2;border:0}.topbar .internal{color:#f0f6f6;background:transparent}
+.pageHead h1{letter-spacing:-.045em}.panel{border:1px solid #d5dfdf;border-radius:12px;box-shadow:none}
+.serviceLaunch{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;padding:22px 24px;margin-bottom:16px;border:0;border-inline-start:5px solid #e8c13e;background:#163d49}
+.serviceLaunch>svg{margin:0}.serviceLaunch h2{margin:0}.serviceLaunch p{display:none}
+.serviceLaunch .launchAction{margin-inline-start:auto}.serviceLaunch .mapShortcut{width:auto;margin:0;padding:0;border:0}
+.latest{margin-top:20px}.latest .recentRow{border-radius:0;padding:14px 4px}
+@media(min-width:761px){
+ .shell{grid-template-columns:230px minmax(0,1fr)}
+ .sidebar{background:#fbfcfb;border-right:1px solid #cbd8d9;padding-inline:12px}
+ .sidebar>.brand{height:70px;border-bottom:1px solid #d9e3e4}
+ .productName{color:#173a43;padding:21px 12px 15px}.productName span{color:#566b73}
+ .sidebar nav button,.sidebar nav .navGroupToggle,.sidebar nav .navMasterLink{color:#284953}
+ .sidebar nav button:hover{background:#edf4f3;color:#123c48}
+ .sidebar nav button[aria-current=page]{color:#fff;background:#155568;box-shadow:none}
+ .sidebar nav .navDisabled,.sidebar nav .navDisabled:hover{color:#65767b}
+ .sidebar .navDisabled .navSoon{background:#eef1ee;color:#596869}
+ .sidebar .navChildren{margin-left:12px;border-color:#c5d6d6}
+ .sidebarBottom,.sidebarBottom span,.sidebarBottom button{color:#36555b;border-color:#d4dfdf}
+ .main{padding:28px clamp(18px,3vw,48px) 48px}
+ .summaryStrip{background:transparent;border:0;gap:8px}
+ .summaryStrip>div,.summaryStrip>div+div{min-height:80px;border:1px solid #d5dfdf;border-radius:8px;padding:12px}
+}
+@media(max-width:760px){
+ .serviceLaunch{padding:18px;gap:10px 14px}.serviceLaunch h2{width:100%;font-size:20px}
+ .serviceLaunch .launchAction{margin-inline-start:0}.serviceLaunch .mapShortcut{font-size:12px}
+}

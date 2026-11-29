@@ -10,3 +10,20 @@ select{width:100%;min-height:44px;line-height:1.4;padding:10px 36px 10px 12px;ap
  body.print-entry [data-print-entry]{position:absolute;inset:0 auto auto 0;width:100%}
  body.print-entry [data-print-entry] button{display:none}
 }
+
+/* Use the available content width, including when a sidebar or filter is open. */
+main [data-record-region]{min-width:0;max-width:100%;container-type:inline-size}
+main [data-record-region] table{width:100%;min-width:0;table-layout:fixed}
+main [data-record-region] :is(td,th,small,code,pre,button){min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+main [data-record-region] pre{white-space:pre-wrap}
+@container(max-width:840px){
+ main [data-record-region] table,main [data-record-region] tbody{display:block;width:100%}
+ main [data-record-region] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ main [data-record-region] thead:has(input){position:static;width:100%;height:auto;overflow:visible;clip-path:none}
+ main [data-record-region] thead:has(input) th{display:none}
+ main [data-record-region] thead:has(input) th:has(input){display:block;width:auto}
+ main [data-record-region] thead th:has(input)::after{content:" Pilih semua pada halaman ini"}
+ main [data-record-region] tbody tr{display:grid;grid-template-columns:minmax(0,1fr);padding:12px 10px;border-bottom:1px solid var(--line);gap:5px}
+ main [data-record-region] tbody tr>td,main [data-record-region] tbody tr>th{display:block;min-width:0;width:auto;max-width:100%;padding:3px 0;border:0;text-align:left;white-space:normal}
+ main [data-record-region] td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:600}
+}
