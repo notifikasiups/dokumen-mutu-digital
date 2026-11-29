@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,FormEvent} from 'react';
 import {useResource} from './useResource';
-import {IconArrowLeft,IconDownload,IconFileText,IconPlus,IconRefresh,IconTemplate} from './Icons';
+import {IconArrowLeft,IconDownload,IconFileText,IconPlus,IconRefresh} from './Icons';
 import s from './Forms.module.css';
 import w from '../app/workspace.module.css';
 type ZohoForm={slug:string;title:string;zohoUrl:string|null;entries:number;lastAt:string|null;hasKey:boolean;webhookKey?:string|null};
@@ -27,9 +27,14 @@ export function FormsWorkspace({user}:{user:{role:string}}){
  return <>
   <div className={w.pageHead}><div><h1>Form</h1><p>Form diisi di Zoho Forms. Setiap entri baru otomatis masuk ke sini dalam hitungan detik.</p></div></div>
   <section className={w.panel}>{list.loading&&!list.data?<p role="status" className={w.empty}>Memuat form…</p>:list.error?<div role="alert" className={w.error}>{list.error}<button onClick={list.reload}>Coba lagi</button></div>:!forms.length?<p className={w.empty}>Belum ada form Zoho yang terdaftar.</p>:
-   <div className={w.tableScroll} data-record-region><table><thead><tr><th>Form</th><th>Entri</th><th>Entri terakhir</th><th>Aksi</th></tr></thead><tbody>{forms.map(f=><tr key={f.slug}><td data-label="Form"><IconTemplate size={16}/> {f.title}{!f.hasKey&&<span className={w.badge}> Webhook belum aktif</span>}</td><td data-label="Entri">{f.entries}</td><td data-label="Entri terakhir">{when(f.lastAt)}</td><td data-label="Aksi"><button className={w.textButton} onClick={()=>setOpen(f.slug)}>Lihat entri</button>{f.zohoUrl&&<> · <a className={w.textButton} href={f.zohoUrl} target="_blank" rel="noopener noreferrer">Buka di Zoho</a></>}</td></tr>)}</tbody></table></div>}
+   <ul className={s.directory} aria-label="Daftar form">
+    {forms.map(f=><li key={f.slug}>
+     <div><strong>{f.title}</strong><p>{f.entries} entri · Entri terakhir {when(f.lastAt)}</p>{!f.hasKey&&<span className={w.badge}>Webhook belum aktif</span>}</div>
+     <div className={s.actions}>{f.zohoUrl&&<a className={w.textButton} href={f.zohoUrl} target="_blank" rel="noopener noreferrer">Buka di Zoho</a>}<button className={w.secondary} onClick={()=>setOpen(f.slug)}>Lihat entri</button></div>
+    </li>)}
+   </ul>}
   </section>
-  {user.role==='Super user'&&list.data&&<WebhookPanel forms={forms} changed={list.reload}/>}
+  {user.role==='Super user'&&list.data&&<details className={s.settings}><summary>Pengaturan webhook</summary><WebhookPanel forms={forms} changed={list.reload}/></details>}
  </>;
 }
 

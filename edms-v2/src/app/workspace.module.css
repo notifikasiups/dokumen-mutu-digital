@@ -211,3 +211,22 @@
  .serviceLaunch{padding:18px;gap:10px 14px}.serviceLaunch h2{width:100%;font-size:20px}
  .serviceLaunch .launchAction{margin-inline-start:0}.serviceLaunch .mapShortcut{font-size:12px}
 }
+
+/* A shared heading, reading width and action rhythm for operational pages. */
+.main:is([data-view=management],[data-view=masters],[data-view=forms],[data-view=users],[data-view=audit],[data-view=duplicates],[data-view=upload],[data-view=detail]) .pageHead {
+ padding-bottom:18px;border-bottom:2px solid #bad4da;align-items:center;flex-wrap:wrap;
+}
+.main .panel,.main .panel>* {min-inline-size:0;max-inline-size:100%}
+.main .panel h2 {font-size:18px;line-height:1.4}
+.main .sectionHead,.main .actions,.main .pagination {flex-wrap:wrap;gap:10px}
+.main .formGrid,.main .detailGrid {min-width:0}
+.main[data-view=upload] .dropzone {background:#eef7f8;border-color:#5494a4;padding:clamp(18px,3vw,36px)}
+.main[data-view=detail] .formatRow {border-bottom:1px solid var(--line);gap:12px}
+.main .formatRow strong,.main .version,.main .importItem {overflow-wrap:anywhere}
+.dialog {width:min(32rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;padding:clamp(18px,4vw,32px)}
+.dialog .actions {flex-wrap:wrap;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--line)}
+@media(max-width:600px){
+ .main .formGrid,.main .uploadFields,.main .detailGrid {grid-template-columns:minmax(0,1fr)}
+ .main .pageHead>div,.main .formatRow>div {min-width:0;overflow-wrap:anywhere}
+ .main .pagination,.main .sectionHead {align-items:flex-start}
+}

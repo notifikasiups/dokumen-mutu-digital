@@ -27,3 +27,15 @@ main [data-record-region] pre{white-space:pre-wrap}
  main [data-record-region] tbody tr>td,main [data-record-region] tbody tr>th{display:block;min-width:0;width:auto;max-width:100%;padding:3px 0;border:0;text-align:left;white-space:normal}
  main [data-record-region] td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:600}
 }
+
+dialog[open] {
+ max-inline-size:calc(100vw - 2rem);
+ max-block-size:calc(100dvh - 2rem);
+ overflow-y:auto;
+ overflow-wrap:anywhere;
+ border:1px solid var(--line);
+ border-radius:12px;
+}
+dialog::backdrop {background:rgb(15 42 54 / 48%)}
+dialog :is(button,input,select,textarea) {max-inline-size:100%}
+dialog button:focus-visible,main summary:focus-visible {outline:3px solid #197690;outline-offset:3px}

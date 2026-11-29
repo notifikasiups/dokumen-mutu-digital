@@ -26,6 +26,10 @@ await page.setRequestInterception(true);page.on('request',async req=>{const url=
   else data={folder:null,breadcrumb:[],folders:[rootFolder],documents:[withReviewState({...sample,title:'DUMMY Pedoman Pengendalian Dokumen',formats:'pdf'})]};
  }
  else if(p.endsWith('/review-schedule')){scheduled=true;assert.equal(JSON.parse(req.postData()).dueAtWib,'2026-11-26T08:00');data={ok:true};}
+ else if(p==='zoho-forms')data={forms:[
+  {slug:'dummy-evaluasi',title:'Evaluasi layanan sertifikasi',entries:12,lastAt:'2026-11-24 08:00:00',hasKey:true},
+  {slug:'dummy-pendaftaran',title:'Pendaftaran peserta sertifikasi',entries:3,lastAt:'2026-11-25 10:30:00',hasKey:true},
+ ]};
  else if(p==='stats')data={reviewDue:1,documents:1,revisions:1,departments:1,bytes:35000,recent:[sample]};
  else if(p==='register'){const records=bulkFixture?Array.from({length:21},(_,i)=>({...sample,id:'10000000-0000-4000-8000-'+String(i+10).padStart(12,'0'),code:'DUMMY-BULK-'+i,status:'Sampah'})):[sample];const n=Number(url.searchParams.get('page')||1);data={documents:records.slice((n-1)*20,n*20),total:records.length,page:n,pages:Math.ceil(records.length/20)};}
  else if(p==='users'&&req.method()==='GET')data={users:[],roles:[{id:1,name:'Super user'},{id:2,name:'Viewer'},{id:3,name:'Editor'}]};
@@ -45,6 +49,20 @@ await page.setRequestInterception(true);page.on('request',async req=>{const url=
  else if(p==='audit')data={total:1,page:1,events:[{id:1,actorName:'Pengguna Uji',action:'UPDATE_DOCUMENT',createdAt:'2026-10-22 15:00:00',documentId:uid,context:'{"summary":"DUMMY test"}'}]};
  await req.respond({status,contentType:'application/json',body:JSON.stringify(data)});
 });
+async function captureOperationalPage(name){
+ const original=page.viewport();
+ for(const width of [1440,390,320]){
+  await page.setViewport({width,height:900});
+  const clipped=await page.evaluate(()=>[...document.querySelectorAll('main button,main select,main input,main [data-record-region],main summary')].filter(el=>{
+   if(!el.getClientRects().length)return false;
+   const bounds=el.getBoundingClientRect();
+   return bounds.width>0&&(bounds.x< -1||bounds.right>innerWidth+1||el.matches('[data-record-region]')&&el.scrollWidth>el.clientWidth+1);
+  }).map(el=>el.textContent.trim().slice(0,60)));
+  assert.deepEqual(clipped,[],name+' exceeds '+width+'px');
+  if(width!==320)await page.screenshot({path:path.join(output,name+'-'+width+'.png'),fullPage:true});
+ }
+ await page.setViewport(original);
+}
 async function clickText(text){const handle=await page.waitForFunction(t=>Array.from(document.querySelectorAll('button')).find(e=>e.textContent?.trim()===t),{},text);await handle.asElement().click();}
 async function clickFolder(name){const handle=await page.waitForFunction(n=>{return Array.from(document.querySelectorAll('section[aria-labelledby=folder-index-heading] li button')).find(e=>(e.getAttribute('aria-label')||e.textContent?.trim())===n);},{},name);await handle.asElement().click();}
 async function openNavigation(){
@@ -64,6 +82,10 @@ try{
 await page.setViewport({width:1440,height:1000});await page.goto(process.env.TEST_BASE_URL||'http://localhost:3100',{waitUntil:'networkidle0'});await visible('Selamat datang kembali');await page.screenshot({path:path.join(output,'login-desktop.png'),fullPage:true});await page.type('[name=username]','DUMMY');await page.type('[name=password]','DUMMY-only');await clickText('Masuk ke ruang dokumen');await visible('Dashboard');await visible(sample.title);await page.screenshot({path:path.join(output,'dashboard-desktop.png'),fullPage:true});for(const [label,endpoint] of [['Peta Dokumen','document-map'],['Form','zoho-forms'],['Histori Aktivitas','audit']]){
  const loaded=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v2/'+endpoint);
  await clickText(label);await loaded;
+ if(label==='Form'){
+  await visible('Evaluasi layanan sertifikasi');
+  await captureOperationalPage('form');
+ }
 }
 await page.goto((process.env.TEST_BASE_URL||'http://localhost:3100')+'/?view=documents&category=Asesmen');
 await page.waitForFunction(()=>document.querySelector('main h1')?.textContent==='Master Dokumen');
@@ -98,8 +120,10 @@ await page.select('main select','Sampah');await page.waitForSelector('input[aria
 await clickText('Deteksi Duplikat');await visible('dengan isi identik');
 console.log('UI_STEP: trash selection capped at 20');bulkFixture=true;await page.click('#manage-documents-menu button:nth-child(2)');await visible('Kelola register');await page.select('main select','Sampah');await visible('21 hasil');await clickText('Pilih maksimal 20 hasil');await visible('20 dipilih');assert.equal(await page.$$eval('tbody input[type=checkbox]:checked',v=>v.length),20);bulkFixture=false;
 await clickText('Kelola Pengguna');await clickText('Tambah user baru');await page.type('input[name=username]','DUMMY-new-user');await page.type('input[name=fullName]','DUMMY User');await page.select('select[name=roleId]','3');await page.waitForSelector('select[name=bidang]');assert.equal(await page.$eval('select[name=bidang]',e=>e.required),true);await page.select('select[name=bidang]','BMK');await page.type('input[name=password]','DUMMY-only123');await clickText('Simpan akun');await visible('Akun baru berhasil dibuat');assert(createdUser);assert.equal(createdUserPayload.roleId,3);assert.equal(createdUserPayload.bidang,'BMK');
+const dismissUpload=await page.$('button[aria-label="Tutup status upload"]')||await page.evaluateHandle(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Tutup status upload'));
+if(dismissUpload.asElement())await dismissUpload.asElement().click();
 for(const [width,name] of [[1440,'desktop'],[390,'mobile']]){await page.setViewport({width,height:1000});for(const label of ['Kelola Dokumen','Deteksi Duplikat','Kelola Pengguna']){await openNavigation();if(label==='Kelola Dokumen')await page.click('#manage-documents-menu button:nth-child(2)');else await clickText(label);await page.waitForNetworkIdle();await page.screenshot({path:path.join(output,label.replaceAll(' ','-')+'-'+name+'.png'),fullPage:true});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('[data-record-region]')].every(r=>r.scrollWidth<=r.clientWidth+1)),'Management viewport overflow: '+label+' '+name);}}
-await page.setViewport({width:1440,height:1000});await clickText('Kelola Master');await visible('Kelola master');await clickText('Tambah master');await page.type('input[name=value]','DUMMY-FOLDER');await page.type('input[name=label]','DUMMY Folder Baru');await clickText('Simpan master');await visible('Master tersimpan.');assert(masterCreated);await clickText('Upload & Impor');await visible('Pilih file dokumen atau ZIP');await page.waitForFunction(()=>document.querySelector('select[name=category] option[value="DUMMY-FOLDER"]'));assert.equal(await page.$('input[name=department]'),null);assert.equal(await page.$('input[name=category]'),null);await page.select('select[name=category]','DUMMY-FOLDER');
+await page.setViewport({width:1440,height:1000});await clickText('Kelola Master');await visible('Kelola master');await clickText('Jenis dokumen');await visible('SOP/Prosedur');await captureOperationalPage('kelola-master');await clickText('Kategori / folder');await clickText('Tambah master');await page.type('input[name=value]','DUMMY-FOLDER');await page.type('input[name=label]','DUMMY Folder Baru');await clickText('Simpan master');await visible('Master tersimpan.');assert(masterCreated);await clickText('Upload & Impor');await visible('Pilih file dokumen atau ZIP');await page.waitForFunction(()=>document.querySelector('select[name=category] option[value="DUMMY-FOLDER"]'));assert.equal(await page.$('input[name=department]'),null);assert.equal(await page.$('input[name=category]'),null);await page.select('select[name=category]','DUMMY-FOLDER');
 assert.equal(errors.length,0,errors.join('\n'));await fs.writeFile(path.join(output,'ui-result.json'),JSON.stringify({kind:'UI integration with mocked API; not real database upload',passed:true,assertions:['login navigation','Master Dokumen categories and dashboard','annual review status and action','document list/detail/history','folder tree inside Daftar Dokumen','mobile folder browsing viewport','conversion warning cancel no download','dummy ZIP chunk and completion request','partial error log display','tablet/mobile overflow','trash selection capped at 20','Editor requires department'],parts,completed,errors},null,2));console.log('UI_PASS: folder browsing in Daftar Dokumen, annual review action, mocked API interactions, dummy ZIP request flow, warning cancel and responsive checks');
 }catch(error){
  await page.screenshot({path:path.join(output,'ui-failure.png'),fullPage:true}).catch(()=>{});
