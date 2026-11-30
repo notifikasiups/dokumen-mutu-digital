@@ -90,13 +90,13 @@ export default function Workspace(){
  {progress&&<section className={s.uploadStatus} aria-label="Upload berjalan"><p role="status"><strong>Mengunggah {progress.name}</strong> · {progress.percent}% — Anda dapat berpindah menu. Jangan tutup tab sampai selesai.</p><progress aria-label="Progres upload" value={progress.percent} max={100}/><button type="button" className={s.secondary} disabled={cancelRequested} onClick={()=>{cancelUpload.current=true;setCancelRequested(true);}}>{cancelRequested?'Membatalkan setelah bagian berjalan selesai…':'Batalkan upload berjalan'}</button></section>}
  {!progress&&uploadJobIds.length>0&&<section className={s.uploadStatus}><p role="status">{uploadJobIds.length} file telah dikirim untuk diproses. Periksa hasil validasi per pekerjaan.</p><button className={s.secondary} onClick={()=>navigate('upload')}>Lihat hasil upload</button><button className={s.textButton} onClick={()=>setUploadJobIds([])}>Tutup status upload</button></section>}
  {error&&<div role="alert" className={s.error}><IconAlertCircle/>{error}<button onClick={()=>setError('')} aria-label="Tutup pesan">Tutup</button></div>}{notice&&<div role="status" className={s.notice}><IconCheckCircle/>{notice}<button onClick={()=>setNotice('')}>Tutup</button></div>}
- {view==='masterDashboard'&&<MasterDocumentsDashboard onSelect={category=>navigate('documents',undefined,category)}/> }
+ {view==='masterDashboard'&&<MasterDocumentsDashboard onOpen={id=>navigate('detail',id,'Sertifikasi')} onSelect={category=>navigate('documents',undefined,category)}/> }
  {view==='masters'&&user.role==='Super user'&&<MasterManager changed={masters.reload}/>}{view==='map'&&<DocumentMap admin={user.role==='Super user'} onOpen={id=>navigate('detail',id)}/>}
  {view==='forms'&&canUpload&&<FormsWorkspace user={user}/>}{view==='management'&&<DocumentManager user={user} open={id=>navigate('detail',id)}/>}
  {view==='duplicates'&&canUpload&&<DuplicateManager user={user} open={id=>navigate('detail',id)}/>}
  {view==='users'&&user.role==='Super user'&&<UserManager/>}
  {view==='dashboard'&&<><div className={s.pageHead}><div><h1>Dashboard</h1></div>{canUpload&&<button className={s.primary} onClick={()=>navigate('upload')}><IconPlus/>Upload dokumen</button>}</div><section className={s.serviceLaunch} aria-labelledby="home-service">
-   <IconDocuments size={32}/><h2 id="home-service">Register Sertifikasi</h2>
+   <IconDocuments size={32}/><h2 id="home-service">Dokumen Mutu Sertifikasi</h2>
    <p>Telusuri kelompok dokumen, lampiran, dan jadwal review.</p>
    <button className={s.launchAction} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka register <span aria-hidden="true">→</span></button>
    <button className={s.mapShortcut} onClick={()=>navigate('map')}><IconPeta/>Lihat peta hubungan dokumen</button>

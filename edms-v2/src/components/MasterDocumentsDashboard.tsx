@@ -1,4 +1,5 @@
 'use client';
+import {useState} from 'react';
 import {categoryRoots} from '../lib/register-category.mjs';
 import {IconBuilding,IconCheckCircle,IconDocuments,IconFolder,IconRefresh} from './Icons';
 import {useResource} from './useResource';
@@ -12,12 +13,27 @@ const categories=[
  {name:'Konsultasi Sistem Manajemen',description:'Dokumen konsultasi belum tersedia pada register saat ini.',Icon:IconDocuments,comingSoon:true}
 ];
 
-export function MasterDocumentsDashboard({onSelect}:{onSelect:(category:string)=>void}){
+export function MasterDocumentsDashboard({onSelect,onOpen}:{onSelect:(category:string)=>void;onOpen:(id:string)=>void}){
  const resource=useResource<FolderCatalog>('folders?catalog=1');
+ const [search,setSearch]=useState('');
+ const term=search.trim();
+ const results=useResource<{searchResults:{id:string;title:string;code:string;folderPath:string}[]}>(
+  term?'folders?category=Sertifikasi&search='+encodeURIComponent(term):null,250
+ );
  const roots=categoryRoots(resource.data?.folders||[],'Sertifikasi');
  return <div className={s.dashboard}>
   <header className={s.header}><div><h1>Master Dokumen</h1><p>Pilih layanan untuk membuka register dokumen.</p></div><button type="button" className={s.refresh} onClick={resource.reload} disabled={resource.loading}><IconRefresh/>Muat ulang</button></header>
   {resource.error&&<p className={s.error} role="alert">{resource.error} <button type="button" onClick={resource.reload}>Coba lagi</button></p>}
+  <section className={s.searchPanel} role="search" aria-label="Pencarian dokumen">
+   <label htmlFor="master-search">Cari dokumen</label>
+   <div className={s.searchField}><input id="master-search" type="search" value={search} placeholder="Judul atau nomor mutu Sertifikasi" onChange={e=>setSearch(e.target.value)}/>
+    {search&&<button type="button" className={s.refresh} onClick={()=>{setSearch('');document.getElementById('master-search')?.focus();}}>Hapus</button>}
+   </div>
+   {term&&<><p role="status">{results.loading?'Mencari dokumen…':results.error?'':results.data?.searchResults.length?results.data.searchResults.length+' dokumen ditemukan':'Tidak ada dokumen yang cocok.'}</p>
+    {results.error&&<p role="alert">{results.error} <button type="button" className={s.refresh} onClick={results.reload}>Coba lagi</button></p>}
+    {!!results.data?.searchResults.length&&<ul>{results.data.searchResults.map(doc=><li key={doc.id}><button type="button" onClick={()=>onOpen(doc.id)}>{doc.title}</button><small>{doc.code} · {doc.folderPath}</small></li>)}</ul>}
+   </>}
+  </section>
   <section className={s.cards} aria-label="Kelompok Master Dokumen">
    {categories.map(({name,description,Icon,comingSoon})=>{
     const exists=!comingSoon&&!!(roots.explicit||roots.legacy.length);
