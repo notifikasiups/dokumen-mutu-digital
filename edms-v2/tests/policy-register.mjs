@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer';
+import {categoryRoots,policyMenus,policySections} from '../src/lib/register-category.mjs';
+
+const base=new URL(process.env.TEST_BASE_URL||'http://127.0.0.1:3100');
+assert(['localhost','127.0.0.1'].includes(base.hostname));
+const folders=[];
+function folder(id,name,parent=null){
+ const category=parent?.category??name;
+ const relativePath=parent?[parent.relativePath,name].filter(Boolean).join('/'):'';
+ const entry={id,name,category,relativePath,parentId:parent?.id??null,department:'TEST'};
+ folders.push(entry);
+ return entry;
+}
+const cert=folder('cert','Sertifikasi');
+const groups=folder('groups','Kelompok Dokumen',cert);
+const child=folder('manual','DUMMY Pedoman',groups);
+for(const menu of policyMenus){
+ const root=folder(menu,menu);
+ for(const section of policySections)folder(menu+'-'+section,section,root);
+}
+const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
+try{
+ const page=await browser.newPage();
+ await page.setViewport({width:1440,height:900});
+ await page.setRequestInterception(true);
+ page.on('request',req=>{
+  const url=new URL(req.url());
+  if(url.origin!==base.origin)return req.abort();
+  if(!url.pathname.startsWith('/api/v2/'))return req.continue();
+  const params=url.searchParams;
+  let data={};
+  if(url.pathname.endsWith('/me'))data={user:{role:'Viewer',fullName:'DUMMY Viewer'}};
+  if(url.pathname.endsWith('/folders')){
+   if(params.has('catalog'))data={folders};
+   else if(params.has('folderId')){
+    const f=folders.find(item=>item.id===params.get('folderId'));
+    assert.ok(f);
+    const subfolders=folders.filter(item=>item.parentId===f.id);
+    data={folder:f,breadcrumb:f.parentId?[folders.find(item=>item.id===f.parentId),f]:[f],folders:subfolders,
+     documents:subfolders.length?[]:[{id:'doc-'+f.id,title:'DUMMY '+f.id,code:f.id,kind:'Dokumen',department:'TEST',activeVersion:1}]};
+   }
+  }
+  return req.respond({contentType:'application/json',body:JSON.stringify(data)});
+ });
+ await page.goto(base.origin+'/?view=documents&category=Sertifikasi');
+ await page.locator('button[aria-label="'+child.name+'"]').click();
+ await page.waitForFunction(()=>document.querySelector('main ul[aria-label="Daftar dokumen"]')?.textContent.includes('DUMMY manual'));
+ await page.click('#master-documents-menu button');
+ await page.waitForSelector('button[aria-label="'+child.name+'"]');
+ for(const menu of policyMenus){
+  await page.click('button[aria-controls="nav-'+menu+'"]');
+  for(const [index,section] of policySections.entries()){
+   await page.click('#nav-'+menu+' button:nth-child('+(index+1)+')');
+   const scope=menu+'/'+section;
+   const target=categoryRoots(folders,scope).explicit;
+   assert.equal(target.parentId,menu);
+   await page.waitForFunction(title=>document.querySelector('main ul[aria-label="Daftar dokumen"]')?.textContent.includes(title),{}, 'DUMMY '+target.id);
+   const rows=await page.$$eval('main ul[aria-label="Daftar dokumen"] li',list=>list.map(li=>li.innerText));
+   assert.equal(rows.length,1);
+   assert.match(rows[0],/^1\./);
+   assert.equal(new URL(page.url()).searchParams.get('category'),scope);
+  }
+ }
+ await page.reload();
+ await page.waitForFunction(()=>document.querySelector('main')?.innerText.includes('DUMMY Peraturan-Internal'));
+ folders.splice(folders.findIndex(f=>f.id==='Ketetapan-Lembaga'),1);
+ await page.goto(base.origin+'/?view=documents&category=Ketetapan%2FLembaga');
+ await page.waitForFunction(()=>document.querySelector('main')?.innerText.includes('Belum ada dokumen pada bagian ini.'));
+ assert.equal(await page.$('main ul[aria-label="Daftar dokumen"]'),null);
+ console.log('PASS: Sertifikasi re-entry, four scoped submenus and numbering');
+}finally{await browser.close();}

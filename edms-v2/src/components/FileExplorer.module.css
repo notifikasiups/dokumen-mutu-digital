@@ -282,3 +282,9 @@
 @container(max-width:650px){.record{grid-template-columns:minmax(0,1fr);gap:10px}.recordActions{grid-row:auto;grid-column:1}}
 .registerSplit{display:block}.folderIndex .folderList{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
 @media(max-width:480px){.toolbar{grid-template-columns:1fr}.toolbar .search{width:100%}.toolbar>button{justify-self:start}}
+
+.ordinal {color:var(--muted);font-variant-numeric:tabular-nums;margin-inline-end:.35em;font-weight:600}
+.recordIdentity .ordinal {display:inline-block;vertical-align:baseline}
+.recordIdentity:has(.ordinal) {display:block}
+.titleLine {display:flex;align-items:baseline;gap:4px;min-width:0}
+.titleLine button {min-width:0}
