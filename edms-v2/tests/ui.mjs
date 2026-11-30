@@ -90,9 +90,13 @@ await page.setViewport({width:1440,height:1000});await page.goto(process.env.TES
 await page.goto((process.env.TEST_BASE_URL||'http://localhost:3100')+'/?view=documents&category=Asesmen');
 await page.waitForFunction(()=>document.querySelector('main h1')?.textContent==='Master Dokumen');
 await page.waitForFunction(()=>document.body.innerText.includes('Folder tersedia'));
+await page.type('#master-search','DUMMY');
+await page.waitForSelector('section[role=search] li button');
+await page.click('section[role=search] li button');await visible('Format tersedia');
+await page.goBack();await page.waitForSelector('#master-search');
 await visible('Asesmen');await visible('Konsultasi Sistem Manajemen');await page.screenshot({path:path.join(output,'master-services.png')});
 await page.setViewport({width:390,height:820});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-await page.screenshot({path:path.join(output,'master-services-mobile.png'),fullPage:true});await page.setViewport({width:1440,height:1000});assert.equal(await page.evaluate(()=>[...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('File Explorer'))),false);await page.evaluate(()=>[...document.querySelectorAll('main button')].find(b=>b.textContent.includes('Sertifikasi')&&b.textContent.includes('Folder tersedia'))?.click());await visible('Register Sertifikasi');await visible(childFolder.name);
+await page.screenshot({path:path.join(output,'master-services-mobile.png'),fullPage:true});await page.setViewport({width:1440,height:1000});assert.equal(await page.evaluate(()=>[...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('File Explorer'))),false);await page.evaluate(()=>[...document.querySelectorAll('main button')].find(b=>b.textContent.includes('Sertifikasi')&&b.textContent.includes('Folder tersedia'))?.click());await visible('Dokumen Mutu Sertifikasi');await visible(childFolder.name);
 await clickFolder(childFolder.name);await visible(sample.title);await clickText(sample.title);await visible('Format tersedia');await clickText('Kembali');await visible(sample.title);
 assert.equal(await page.$eval('nav[aria-label="Lokasi dokumen"] [aria-current=page]',el=>el.textContent),childFolder.name);
 const searchRequest=page.waitForRequest(r=>new URL(r.url()).searchParams.has('search'));
