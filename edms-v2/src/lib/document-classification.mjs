@@ -29,6 +29,10 @@ export function departmentCode(value){
  return null;
 }
 
+export function editsAllDepartments(user){
+ return user?.role==='Super user'||user?.role==='Editor'&&departmentCode(user.bidang)==='BMK';
+}
+
 export function departmentsMatch(left,right){
  if(!left||!right)return false;
  const a=departmentCode(left),b=departmentCode(right);

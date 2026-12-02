@@ -1,3 +1,5 @@
+import {isPolicySection} from './register-category.mjs';
+import {assertVersionPair,inspectVersion} from './version-inspection.mjs';
 import {reviewStatusSql} from './review-schedule.mjs';
 import {NextResponse} from 'next/server';
 import bcrypt from 'bcryptjs';
@@ -13,7 +15,7 @@ import {mutateDocument} from './management.mjs';
 import {requireMaster} from './masters.mjs';
 import {filenameIdentity} from './filename-identity.mjs';
 import {skipImportItem,resolveImportItem} from './import-actions.mjs';
-import {departmentsMatch} from './document-classification.mjs';
+import {editsAllDepartments} from './document-classification.mjs';
 import {listDocumentMap,updateDocumentMap,readRegisteredDocumentDate} from './document-map.mjs';
 import {markDocumentReviewed,resetDocumentReview,scheduleDocumentReview} from './document-review.mjs';
 import {zohoWebhook,zohoForms} from './zoho.mjs';
@@ -59,6 +61,7 @@ export async function handle(req,segments){try{
   if(!key&&method==='POST'){
    await rate(req,'upload:'+user.id,150);const data=await json(req),name=validName(data.name);if(!['pdf','docx','xlsx','zip'].includes(extension(name)))fail('Pilih PDF, DOCX, XLSX atau ZIP');const size=Number(data.size),max=Number(process.env.MAX_UPLOAD_BYTES||524288000);if(!Number.isSafeInteger(size)||size<=0||size>max)fail('Ukuran upload melebihi batas '+Math.round(max/1048576)+' MB');
    const metadata=data.metadata||{};if(typeof metadata!=='object'||Array.isArray(metadata))fail('Metadata tidak valid');if(metadata.documentId){const d=await document(uuid(metadata.documentId));requireEditor(user,d);if(extension(name)==='zip')fail('Revisi menggunakan file individual, bukan ZIP');}
+   if(metadata.policySection&&(!isPolicySection(metadata.policySection)||metadata.documentId))fail('Lokasi unggahan kebijakan tidak valid');
    if(metadata.mode&&!metadata.documentId)fail('Mode update memerlukan dokumen tujuan');if(metadata.mode&&!['update','attach'].includes(metadata.mode))fail('Mode update tidak valid');
    if(!metadata.documentId){
     const zip=extension(name)==='zip',identified=zip?null:filenameIdentity(name);
@@ -67,11 +70,11 @@ export async function handle(req,segments){try{
     const selectedDepartment=metadata.manualDepartment?text(metadata.department,80):null;
     if(identified?.recognized){metadata.code=identified.code;metadata.revision=identified.revision;metadata.kind=identified.kind;metadata.department=selectedDepartment||identified.department||metadata.department;
      if(!editable(user,{department:metadata.department}))fail('Kode dokumen berada di luar bidang akun Anda',403);
-    }else if(!zip){metadata.kind=identified?.kind||text(metadata.kind,80);metadata.department=text(user.role==='Super user'?(metadata.department||user.bidang||'Umum'):(user.bidang||'Umum'),80);}
-    else{metadata.kind=metadata.kind?text(metadata.kind,80):null;metadata.department=metadata.department?text(metadata.department,80):(user.role==='Editor'?user.bidang:null);}
-    metadata.category=metadata.category?text(metadata.category,500):'';
+    }else if(!zip){metadata.kind=identified?.kind||text(metadata.kind,80);metadata.department=text(metadata.department||user.bidang||'Umum',80);}
+    else{metadata.kind=metadata.kind?text(metadata.kind,80):null;metadata.department=metadata.department?text(metadata.department,80):(editsAllDepartments(user)?null:user.bidang);}
+    metadata.category=!metadata.policySection&&metadata.category?text(metadata.category,500):'';
     if(metadata.kind)await requireMaster('kind',metadata.kind);
-    if(metadata.department){if(user.role==='Editor'&&!departmentsMatch(metadata.department,user.bidang))fail('Bidang berada di luar lingkup akun Anda',403);await requireMaster('department',metadata.department);}
+    if(metadata.department){if(!editable(user,{department:metadata.department}))fail('Bidang berada di luar lingkup akun Anda',403);await requireMaster('department',metadata.department);}
     if(metadata.category)await requireMaster('category',metadata.category);
    }
    if(metadata.testTag&&!/^DUMMY-[A-Za-z0-9_-]{1,70}$/.test(metadata.testTag))fail('Penanda dummy tidak valid');delete metadata.originalPath;metadata._request={ip:req.headers.get('x-forwarded-for')||'',device:req.headers.get('user-agent')||''};
@@ -101,6 +104,18 @@ export async function handle(req,segments){try{
  }
  if(area==='files'){
   const f=await getFile(key,user);
+  if(method==='GET'&&operation==='sheet'){
+   if(f.extension!=='xlsx')fail('Pilih file Excel.',400);
+   await rate(req,'sheet:'+user.id,120);
+   const result=await inspectVersion('sheet',f,null,Number(url.searchParams.get('sheet')),Number(url.searchParams.get('page')));
+   await audit(null,user,req,'PREVIEW',f.document_id,{fileId:f.id,version:f.number});return response(result);
+  }
+  if(method==='GET'&&operation==='compare'){
+   const before=await getFile(url.searchParams.get('before'),user);assertVersionPair(before,f);
+   await rate(req,'compare:'+user.id,40);
+   const result=await inspectVersion('compare',before,f);
+   await audit(null,user,req,'COMPARE_VERSIONS',f.document_id,{before:before.id,after:f.id});return response(result);
+  }
   if(operation==='convert'&&method==='POST'){
    requireEditor(user,{department:f.department});
    const data=await json(req);const target=data.target;if(!((f.extension==='pdf'&&target==='docx')||(['docx','xlsx'].includes(f.extension)&&target==='pdf')))fail('Arah konversi tidak didukung');const [existing]=await query('SELECT id FROM v2_files WHERE source_id=? AND extension=?',[f.id,target]);if(existing)return response({fileId:existing.id});const jobId=await withTransaction(async c=>{await rows(c,'SELECT id FROM v2_files WHERE id=? FOR UPDATE',[f.id]);const [old]=await rows(c,"SELECT id FROM v2_jobs WHERE source_id=? AND target=? AND state IN ('queued','running')",[f.id,target]);if(old)return old.id;const next=id();await rows(c,"INSERT INTO v2_jobs(id,actor_id,kind,source_id,target) VALUES(?,?,'convert',?,?)",[next,user.id,f.id,target]);await audit(c,user,req,'REQUEST_CONVERSION',f.document_id,{sourceId:f.id,target,jobId:next});return next;});return response({jobId});

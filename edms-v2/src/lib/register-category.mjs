@@ -4,6 +4,22 @@ export function isPolicySection(category) {
   return policyMenus.some(menu => policySections.some(section => category === menu + '/' + section));
 }
 
+export function policyUploadLocation(scope) {
+  if (!isPolicySection(scope)) return null;
+  const [category, relativePath] = scope.split('/');
+  return {category,relativePath};
+}
+
+export function attachmentLabel(value,index) {
+  const prefix = /^lampiran\b\s*(?:no\.?\s*)?(\d+)?\s*[.\-–—:)]*\s*/i;
+  let title = value.trim(), number;
+  for (let match; (match=prefix.exec(title));) {
+    if (match[1]) number ??= String(Number(match[1]));
+    title = title.slice(match[0].length);
+  }
+  return {number:number || String(index+1),title};
+}
+
 /** @template {{id:string,parentId: string|null, name: string}} T
  * @param {T[]} folders
  * @param {string} category

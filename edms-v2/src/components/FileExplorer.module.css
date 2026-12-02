@@ -288,3 +288,11 @@
 .recordIdentity:has(.ordinal) {display:block}
 .titleLine {display:flex;align-items:baseline;gap:4px;min-width:0}
 .titleLine button {min-width:0}
+.folderIndex .bannerList{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;list-style:none;padding:0}
+.bannerList .folderItem,.policyDocument{padding:10px 14px;border:1px solid var(--line);border-inline-start:4px solid #23768b;border-radius:8px;background:#f4fafb}
+.bannerList .groupLink{width:100%;min-width:0}.bannerList .groupLink strong{font-size:16px}
+.record .recordIdentity{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:6px}
+.policyDocument{grid-column:1/-1;min-width:0}.policyDocument summary{cursor:pointer;font-weight:700;color:#133f51;overflow-wrap:anywhere}
+.policyDocument p{margin:8px 0}.policyDocument button{margin-top:12px}
+.record:has(.policyDocument) .recordActions{grid-row:2}
+@container(max-width:650px){.record:has(.policyDocument) .recordActions{grid-row:auto}}
