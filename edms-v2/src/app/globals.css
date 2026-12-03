@@ -7,72 +7,75 @@
 }
 
 /* ==========================================================================
-   DESIGN READ & RATIONALE (R-31 / R-37)
-   Reading this as: Internal Enterprise Document Control System (EDMS) for
-   PT PLN (Persero) UP Sertifikasi staff & auditors, in a grounded corporate
-   architectural style, dial ENERGY 1 / RHYTHM 2 / MOTION 1.
-   - Core Palette (R-29):
-     1. Deep Slate Teal (#0F3D4C / #0B313D) — authoritative primary action & active anchor
-     2. PLN Corporate Cyan (#008BA3) — restrained focus ring & chart data series
-     3. PLN Gold Accent (#E5B800 / #FFD600) — reserved strictly for the single brand masthead hairline
-   - Radii Hierarchy (R-11): Panels 10px, Controls/Buttons 6px, Status Tags 4px (zero uniform 999px pills).
-   - Elevation (R-12): Grounded 1px structural borders on #F5F7F9 canvas; shadows reserved for dialogs/popovers.
+   EXECUTIVE ENTERPRISE SAAS DESIGN SYSTEM (2026)
+   Design Read: Enterprise Quality Governance & Document Control Platform,
+   Executive Dark-Frame Architectural Workspace, dial ENERGY 2 / RHYTHM 3 / MOTION 1.
+   Core Palette (R-29):
+   1. Deep Midnight Slate (#0B1524 / #132238) — Structural sidebar & brand authority
+   2. Royal Corporate Cobalt (#1D4ED8 / #1E40AF) — Crisp primary action & active focus
+   3. Corporate Teal (#0D9488) — Verified status & secondary analytical series
+   + Warm Amber (#D97706) — Review-due attention accent
    ========================================================================== */
 
 :root {
   color-scheme: light;
-  --control-radius: 6px;
-  --control-height: 36px;
-  --control-inline: 14px;
-  --control-weight: 550;
+  --control-radius: 8px;
+  --control-height: 38px;
+  --control-inline: 15px;
+  --control-weight: 600;
 
-  /* Official PT PLN (Persero) Disciplined Corporate Palette */
-  --pln-deep: #0F3D4C;
-  --pln-deep-dark: #0A2B36;
-  --pln-cyan: #007A90;
-  --pln-electric: #008BA3;
-  --pln-yellow: #F2C400;
-  --pln-red: #B91C1C;
+  /* Executive Enterprise Palette */
+  --nav-bg: #0B1524;
+  --nav-surface: #132238;
+  --nav-border: #1E324F;
+  --nav-text: #CBD5E1;
+  --nav-muted: #94A3B8;
 
-  --brand: #0F3D4C;
-  --brand-hover: #0A2B36;
-  --brand-accent: #007A90;
-  --brand-soft: #F0F6F8;
-  --brand-soft-hover: #E3EFF3;
-  --brand-border: #C8DCE3;
+  --pln-deep: #1E3A8A;
+  --pln-deep-dark: #172554;
+  --pln-cyan: #0284C7;
+  --pln-electric: #2563EB;
+  --pln-yellow: #F59E0B;
+  --pln-red: #DC2626;
 
-  --yellow: #F2C400;
-  --yellow-soft: #FEFCE8;
-  --yellow-ink: #713F12;
+  --brand: #1D4ED8;
+  --brand-hover: #1E40AF;
+  --brand-accent: #0284C7;
+  --brand-soft: #EFF6FF;
+  --brand-soft-hover: #DBEAFE;
+  --brand-border: #BFDBFE;
+
+  --yellow: #F59E0B;
+  --yellow-soft: #FFFBEB;
+  --yellow-ink: #92400E;
 
   --ink: #0F172A;
   --ink-secondary: #334155;
-  --muted: #526277;          /* Contrast >= 5.8:1 on white & #F8FAFC (WCAG AA R-25) */
-  --bg: #F5F7F9;
+  --muted: #475569;
+  --bg: #EEF2F6;
   --surface: #FFFFFF;
   --surface-subtle: #F8FAFC;
   --surface-muted: #F1F5F9;
   --line: #E2E8F0;
   --line-strong: #CBD5E1;
-  --blue-light: #F0F6F8;
+  --blue-light: #EFF6FF;
 
-  --success-bg: #F0FDF4;
-  --success-ink: #14532D;
-  --success-border: #BBF7D0;
+  --success-bg: #ECFDF5;
+  --success-ink: #065F46;
+  --success-border: #A7F3D0;
 
   --warning-bg: #FFFBEB;
-  --warning-ink: #78350F;
+  --warning-ink: #92400E;
   --warning-border: #FDE68A;
 
   --danger-bg: #FEF2F2;
   --danger-ink: #991B1B;
   --danger-border: #FECACA;
 
-  /* Selective Elevation (R-12): cards stay flat; shadows only for tactile controls & modals */
-  --shadow-xs: 0 1px 1px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
-  --shadow-lg: 0 16px 36px -6px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 20px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 20px 44px -10px rgba(15, 23, 42, 0.18), 0 6px 16px -4px rgba(15, 23, 42, 0.08);
 }
 
 * {
@@ -91,7 +94,7 @@ body {
   color: var(--ink);
   font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 13.5px;
-  line-height: 1.5;
+  line-height: 1.52;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -110,7 +113,7 @@ a {
 
 button {
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 button:disabled {
@@ -131,24 +134,24 @@ p {
 }
 
 h1 {
-  font-size: 22px;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.24;
+  letter-spacing: -0.024em;
+  font-weight: 720;
   color: var(--ink);
   text-wrap: balance;
 }
 
 h2 {
-  font-size: 15.5px;
-  line-height: 1.38;
-  letter-spacing: -0.012em;
-  font-weight: 650;
+  font-size: 16px;
+  line-height: 1.36;
+  letter-spacing: -0.015em;
+  font-weight: 680;
   color: var(--ink);
 }
 
 h3 {
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.4;
   font-weight: 650;
   color: var(--ink);
@@ -159,14 +162,14 @@ select,
 textarea {
   border: 1px solid var(--line-strong);
   border-radius: var(--control-radius);
-  padding: 7px 11px;
+  padding: 8px 12px;
   color: var(--ink);
   background: var(--surface);
   max-width: 100%;
   min-width: 0;
   font-size: 13.5px;
-  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.02);
-  transition: border-color 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 130ms ease, box-shadow 130ms ease, background-color 130ms ease;
 }
 
 textarea {
@@ -188,7 +191,7 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(15, 61, 76, 0.14);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
   outline: none;
 }
 
@@ -198,7 +201,7 @@ textarea:focus {
 }
 
 ::selection {
-  background: rgba(15, 61, 76, 0.16);
+  background: rgba(29, 78, 216, 0.16);
   color: var(--ink);
 }
 
@@ -215,29 +218,29 @@ table {
 
 thead th {
   font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  font-weight: 660;
+  letter-spacing: 0.015em;
   color: var(--ink-secondary);
-  padding: 10px 14px;
+  padding: 11px 16px;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--line-strong);
 }
 
 tbody th {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 620;
   color: var(--ink);
-  padding: 12px 14px;
+  padding: 13px 16px;
   background: transparent;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
 }
 
 td {
-  padding: 12px 14px;
+  padding: 13px 16px;
   border-bottom: 1px solid var(--line);
   vertical-align: top;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 tr:last-child td,
@@ -246,11 +249,11 @@ tr:last-child th {
 }
 
 tbody tr {
-  transition: background-color 100ms ease;
+  transition: background-color 110ms ease;
 }
 
 tbody tr:hover {
-  background: var(--surface-subtle);
+  background: #F8FAFC;
 }
 
 td pre {
@@ -272,7 +275,7 @@ small {
 progress {
   display: block;
   width: 100%;
-  height: 6px;
+  height: 7px;
   accent-color: var(--brand);
   margin-top: 8px;
   border-radius: 4px;
@@ -293,12 +296,12 @@ a svg {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #94A3B8;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #64748B;
 }
 
 ::-webkit-scrollbar-track {
@@ -314,9 +317,9 @@ a svg {
 
 select {
   width: 100%;
-  min-height: 36px;
+  min-height: 38px;
   line-height: 1.4;
-  padding: 7px 34px 7px 11px;
+  padding: 7px 34px 7px 12px;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
@@ -421,7 +424,7 @@ main [data-record-region] pre {
   main [data-record-region] tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
+    padding: 13px;
     border-bottom: 1px solid var(--line);
     gap: 6px;
   }
@@ -441,7 +444,7 @@ main [data-record-region] pre {
     display: block;
     color: var(--muted);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 650;
     margin-bottom: 2px;
   }
 }
@@ -452,12 +455,12 @@ dialog[open] {
   overflow-y: auto;
   overflow-wrap: anywhere;
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: var(--shadow-lg);
 }
 
 dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(11, 21, 36, 0.52);
 }
 
 dialog :is(button, input, select, textarea) {

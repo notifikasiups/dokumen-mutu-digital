@@ -103,157 +103,263 @@ export default function Workspace(){
   const totalDocs=Number(stats?.documents||0);
   const dueDocs=Number(stats?.reviewDue||0);
   const currentDocs=Math.max(0,Number(stats?.reviewCurrent??(totalDocs-dueDocs)));
+  const overdueDocs=Number(stats?.reviewOverdue||0);
+  const changedDocs=Number(stats?.reviewVersionChanged||0);
+  const unreviewedDocs=Number(stats?.reviewUnreviewed??Math.max(0,dueDocs-overdueDocs-changedDocs));
   const compliancePct=totalDocs>0?Math.round((currentDocs/totalDocs)*100):100;
-  const ringCircumference=2*Math.PI*50;
-  const currentDash=(compliancePct/100)*ringCircumference;
-  const kindColors=['#0F3D4C','#007A90','#3B8296','#64748B','#94A3B8'];
-  const kindsList:{label:string;total:number}[]=Array.isArray(stats?.byKind)&&stats.byKind.length?stats.byKind:[];
+  const semiArc=Math.PI*82;
+  const filledArc=(compliancePct/100)*semiArc;
+  const kindsList:{label:string;total:number}[]=Array.isArray(stats?.byKind)?stats.byKind:[];
+  const deptList:{label:string;total:number}[]=Array.isArray(stats?.byDepartment)?stats.byDepartment:[];
+  const formatList:{ext:string;total:number}[]=Array.isArray(stats?.byFormat)?stats.byFormat:[];
+  const dueQueue:any[]=Array.isArray(stats?.dueList)?stats.dueList:[];
+  const recentAudit:any[]=Array.isArray(stats?.recentAudit)?stats.recentAudit:[];
   const pillarCounts=new Map<string,number>((stats?.byPillar||[]).map((p:any)=>[String(p.code),Number(p.total)]));
+  const maxDept=Math.max(1,...deptList.map(d=>Number(d.total)||0));
+  const deptPalette=['#1D4ED8','#0284C7','#0D9488','#475569'];
+  const formatColors:Record<string,string>={pdf:'#DC2626',docx:'#1D4ED8',xlsx:'#059669'};
+  const actionLabels:Record<string,string>={LOGIN:'Sesi masuk pengguna',LOGOUT:'Sesi keluar',BEGIN_UPLOAD:'Unggah berkas baru',UPDATE_DOCUMENT:'Pembaruan versi dokumen',REVIEW_DOCUMENT:'Pencatatan review tahunan',DOWNLOAD:'Unduh dokumen',PREVIEW:'Pratinjau dokumen',COMPARE_VERSIONS:'Perbandingan revisi',REQUEST_CONVERSION:'Konversi format dokumen'};
   return <>
-   <header className={s.workspaceHeader}>
-    <div className={s.workspaceTitle}>
+   <header className={s.cmdBar}>
+    <div className={s.cmdTitleGroup}>
      <h1>Dashboard</h1>
-     <p>Ringkasan pengendalian dokumen mutu aktif dan jadwal evaluasi tahunan untuk <strong>{user.fullName}</strong>.</p>
+     <div className={s.cmdSubtitle}>
+      <span>Pusat kendali dokumen mutu terintegrasi · <strong>{user.fullName}</strong></span>
+      <span className={s.scopeChip}>{user.role}{user.bidang?' · '+user.bidang:''}</span>
+     </div>
     </div>
-    <div className={s.workspaceActions}>
+    <div className={s.cmdActions}>
      <button type="button" className={s.secondary} onClick={()=>navigate('masterDashboard')}><IconSearch size={15}/>Pencarian Master</button>
      <button type="button" className={s.secondary} onClick={()=>navigate('map')}><IconPeta size={15}/>Peta Dokumen</button>
      {canUpload&&<button type="button" className={s.primary} onClick={()=>navigate('upload')}><IconPlus size={15}/>Upload dokumen</button>}
     </div>
    </header>
 
-   <section className={s.summaryStrip} aria-label="Ikhtisar dokumen">
-    <div className={s.kpiCard}>
-     <span className={s.kpiLabel}>Dokumen Aktif</span>
-     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.documents??'-'}</strong></div>
-     <span className={s.kpiFoot}>{stats?.files?`${stats.files} berkas tersimpan (${bytes(Number(stats.bytes||0))})`:'Berkas tervalidasi SHA-256'}</span>
-    </div>
-    <div className={s.kpiCard}>
-     <span className={s.kpiLabel}>Perlu Direview</span>
-     <div className={s.kpiValueRow}>
-      <strong className={s.kpiValue}>{stats?.reviewDue??'-'}</strong>
-      {stats?.reviewDue!==undefined&&<span className={dueDocs>0?s.kpiStatusWarn:s.kpiStatusOk}>{dueDocs>0?'Perlu tindakan':'Terkendali'}</span>}
+   <div className={s.topIntelGrid}>
+    <section className={s.portfolioCard} aria-labelledby="home-service">
+     <div className={s.portfolioTop}>
+      <div>
+       <span className={s.heroMetricLabel} id="home-service">Portofolio Dokumen Aktif</span>
+       <div className={s.heroMetricValue}>
+        <strong>{stats?.documents??'-'}</strong>
+        <span>dokumen terdaftar</span>
+       </div>
+      </div>
+      <div className={s.subStat}>
+       <span>Berkas Tersimpan</span>
+       <strong>{stats?.files??totalDocs}</strong>
+       <small>{bytes(Number(stats?.bytes||0))} tervalidasi</small>
+      </div>
+      <div className={s.subStat}>
+       <span>Riwayat Revisi</span>
+       <strong>{stats?.revisions??0}</strong>
+       <small>Pembaruan versi aktif</small>
+      </div>
+      <div className={s.subStat}>
+       <span>Unit Bidang</span>
+       <strong>{stats?.departments??0}</strong>
+       <small>Cakupan organisasi</small>
+      </div>
      </div>
-     <span className={s.kpiFoot}>{dueDocs>0?'Menunggu pemeriksaan berkala':'Seluruh dokumen telah direview'}</span>
-    </div>
-    <div className={s.kpiCard}>
-     <span className={s.kpiLabel}>Revisi Tercatat</span>
-     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.revisions??'-'}</strong></div>
-     <span className={s.kpiFoot}>Riwayat penerbitan versi aktif</span>
-    </div>
-    <div className={s.kpiCard}>
-     <span className={s.kpiLabel}>Bidang Terdaftar</span>
-     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.departments??'-'}</strong></div>
-     <span className={s.kpiFoot}>Cakupan unit kerja pemilik dokumen</span>
-    </div>
-   </section>
 
-   <section className={s.directoryPanel} aria-labelledby="home-service">
-    <div className={s.directoryHead}>
-     <div>
-      <h2 id="home-service">Register Dokumen Mutu Sertifikasi</h2>
-      <p>Kelompok utama sistem manajemen mutu berdasarkan struktur folder sumber.</p>
+     <div className={s.formatStrip}>
+      <div className={s.formatItems}>
+       {formatList.length>0?formatList.map(f=>(
+        <span key={f.ext} className={s.formatBadgeItem}>
+         <span className={s.formatSquare} style={{background:formatColors[f.ext]||'#475569'}}/>
+         {f.ext.toUpperCase()} · {f.total} dokumen
+        </span>
+       )):<span className={s.muted}>Penyimpanan multi-format PDF, Word (.docx), dan Excel (.xlsx)</span>}
+      </div>
+      <button type="button" className={s.textButton} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka Register Sertifikasi</button>
      </div>
-     <button type="button" className={s.secondary} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka Register Sertifikasi</button>
-    </div>
-    <div className={s.pillarTable}>
-     {[
-      ['0. MM','MM','Pedoman Sistem Manajemen Mutu','Manual Mutu dan Lampiran 1 sampai 12'],
-      ['1. BMK','BMK','Pengendalian Mutu, Kinerja & Umum','Prosedur dan Formulir bidang BMK'],
-      ['2. BMA','BMA','Pengembangan Materi','Prosedur dan Formulir bidang BMA'],
-      ['3. BST','BST','Sertifikasi Person dan Umum','Prosedur, Instruksi Kerja, dan Formulir BST']
-     ].map(([badge,key,title,desc])=>{
-      const n=pillarCounts.get(key);
-      return <button type="button" key={badge} className={s.pillarRow} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
-       <div className={s.pillarLeft}>
-        <span className={s.pillarCode}>{badge}</span>
-        <div className={s.pillarInfo}>
-         <strong>{title}</strong>
-         <span>{desc}</span>
+
+     <div className={s.pillarMatrix}>
+      {[
+       ['0. MM','MM','Pedoman Sistem Manajemen Mutu'],
+       ['1. BMK','BMK','Pengendalian Mutu, Kinerja & Umum'],
+       ['2. BMA','BMA','Pengembangan Materi Uji'],
+       ['3. BST','BST','Sertifikasi Person & Umum']
+      ].map(([code,key,label])=>{
+       const count=pillarCounts.get(key)??0;
+       const pct=totalDocs>0?Math.max(4,Math.round((count/totalDocs)*100)):0;
+       return <button type="button" key={code} className={s.pillarTile} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
+        <div className={s.pillarTileHead}>
+         <span className={s.pillarCodeTag}>{code}</span>
+         <span className={s.pillarDocCount}>{count}</span>
         </div>
-       </div>
-       {n!==undefined&&<span className={s.pillarCount}>{n} dokumen</span>}
-      </button>;
-     })}
-    </div>
-   </section>
-
-   <div className={s.analyticsGrid}>
-    <section className={s.panel} aria-label="Komposisi jenis dokumen">
-     <div className={s.sectionHead}>
-      <div><h2>Komposisi Jenis Dokumen</h2><p>Proporsi dokumen aktif menurut hierarki dokumen mutu.</p></div>
-      <Badge>{totalDocs||'0'} total</Badge>
+        <span className={s.pillarTileTitle}>{label}</span>
+        <div className={s.pillarBarTrack} aria-hidden="true">
+         <div className={s.pillarBarFill} style={{width:`${pct}%`}}/>
+        </div>
+       </button>;
+      })}
      </div>
-     {kindsList.length>0&&totalDocs>0?(
-      <>
-       <div className={s.stackedBar} aria-hidden="true">
-        {kindsList.map((k,i)=>(
-         <div key={k.label} className={s.stackedSegment} style={{width:`${Math.max(2,(Number(k.total)/totalDocs)*100)}%`,background:kindColors[i%kindColors.length]}} title={`${k.label}: ${k.total}`}/>
-        ))}
-       </div>
-       <div className={s.distList}>
-        {kindsList.slice(0,5).map((k,i)=>{
-         const pct=Math.round((Number(k.total)/totalDocs)*100);
-         return <div key={k.label} className={s.distRow}>
-          <span className={s.distDot} style={{background:kindColors[i%kindColors.length]}}/>
-          <span className={s.distName}>{k.label}</span>
-          <span className={s.distCount}>{k.total} dok</span>
-          <span className={s.distPct}>{pct}%</span>
-         </div>;
-        })}
-       </div>
-      </>
-     ):<p className={s.muted}>Komposisi akan terisi setelah dokumen tersedia di register.</p>}
     </section>
 
-    <section className={s.panel} aria-label="Status kepatuhan review tahunan">
+    <section className={s.gaugeCard} aria-label="Indeks evaluasi review tahunan">
+     <div className={s.gaugeHead}>
+      <div>
+       <h2>Indeks Review Tahunan</h2>
+       <p>Kesiapan pemeriksaan berkala versi aktif.</p>
+      </div>
+      <Badge tone={dueDocs>0?'yellow':'green'}>{dueDocs>0?`${dueDocs} antrean`:'Terkendali'}</Badge>
+     </div>
+
+     <div className={s.gaugeVisual}>
+      <svg width="210" height="116" viewBox="0 0 210 116" aria-hidden="true">
+       <path d="M 23 104 A 82 82 0 0 1 187 104" fill="none" stroke="#E2E8F0" strokeWidth="16" strokeLinecap="round"/>
+       {dueDocs>0&&<path d="M 23 104 A 82 82 0 0 1 187 104" fill="none" stroke="#F59E0B" strokeWidth="16" strokeLinecap="round" opacity="0.28"/>}
+       {compliancePct>0&&<path d="M 23 104 A 82 82 0 0 1 187 104" fill="none" stroke="#0D9488" strokeWidth="16" strokeLinecap="round" strokeDasharray={`${filledArc} ${semiArc}`}/>}
+      </svg>
+      <div className={s.gaugeCenterText}>
+       <strong>{compliancePct}%</strong>
+       <span>{currentDocs} dari {totalDocs} tereview</span>
+      </div>
+     </div>
+
+     <div className={s.gaugeBreakdown}>
+      <div className={s.gaugeStatBox}>
+       <strong>{currentDocs}</strong>
+       <span>Tereview</span>
+      </div>
+      <div className={s.gaugeStatBox}>
+       <strong>{unreviewedDocs+changedDocs}</strong>
+       <span>Belum dicek</span>
+      </div>
+      <div className={s.gaugeStatBox}>
+       <strong>{overdueDocs}</strong>
+       <span>Jatuh tempo</span>
+      </div>
+     </div>
+    </section>
+   </div>
+
+   <div className={s.midIntelGrid}>
+    <section className={s.panel} aria-label="Sebaran dokumen per bidang dan jenis">
      <div className={s.sectionHead}>
-      <div><h2>Status Review Tahunan</h2><p>Rasio dokumen yang sudah diperiksa terhadap antrean review.</p></div>
-     </div>
-     <div className={s.donutLayout}>
-      <div className={s.donutWrap}>
-       <svg width="136" height="136" viewBox="0 0 136 136" aria-hidden="true">
-        <circle cx="68" cy="68" r="50" fill="none" stroke="#E2E8F0" strokeWidth="12"/>
-        {totalDocs>0&&dueDocs>0&&<circle cx="68" cy="68" r="50" fill="none" stroke="#D97706" strokeWidth="12" strokeDasharray={`${ringCircumference} ${ringCircumference}`} transform="rotate(-90 68 68)"/>}
-        <circle cx="68" cy="68" r="50" fill="none" stroke="#0F3D4C" strokeWidth="12" strokeDasharray={`${currentDash} ${ringCircumference}`} transform="rotate(-90 68 68)"/>
-       </svg>
-       <div className={s.donutCenter}>
-        <strong>{compliancePct}%</strong>
-        <span>Tereview</span>
-       </div>
-      </div>
-      <div className={s.donutLegend}>
-       <div className={s.donutLegendItem}>
-        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#0F3D4C'}}/>Sudah direview</span>
-        <strong>{currentDocs}</strong>
-       </div>
-       <div className={s.donutLegendItem}>
-        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#D97706'}}/>Perlu direview</span>
-        <strong>{dueDocs}</strong>
-       </div>
-       <button type="button" className={s.secondary} style={{width:'100%',marginTop:2}} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka daftar review</button>
+      <div>
+       <h2>Sebaran Dokumen per Bidang</h2>
+       <p>Distribusi kepemilikan dokumen aktif lintas unit kerja.</p>
       </div>
      </div>
+     {deptList.length>0?(
+      <div className={s.barChartList}>
+       {deptList.slice(0,5).map((dept,idx)=>{
+        const count=Number(dept.total)||0;
+        const pct=totalDocs>0?Math.round((count/totalDocs)*100):0;
+        const widthPct=Math.max(4,Math.round((count/maxDept)*100));
+        return <div key={dept.label} className={s.barChartRow}>
+         <div className={s.barChartMeta}>
+          <span className={s.barChartLabel}>{dept.label}</span>
+          <span className={s.barChartValue}>{count} dok ({pct}%)</span>
+         </div>
+         <div className={s.barTrack} aria-hidden="true">
+          <div className={s.barFill} style={{width:`${widthPct}%`,background:deptPalette[idx%deptPalette.length]}}/>
+         </div>
+        </div>;
+       })}
+      </div>
+     ):<p className={s.muted}>Belum ada data bidang aktif.</p>}
+
+     {kindsList.length>0&&(
+      <div className={s.kindMatrix}>
+       {kindsList.map(k=>(
+        <div key={k.label} className={s.kindStatCard}>
+         <span>{k.label}</span>
+         <strong>{k.total}</strong>
+        </div>
+       ))}
+      </div>
+     )}
+    </section>
+
+    <section className={s.panel} aria-label="Antrean prioritas review tahunan">
+     <div className={s.sectionHead}>
+      <div>
+       <h2>Prioritas Pemeriksaan Review</h2>
+       <p>Dokumen aktif yang menunggu verifikasi review berkala.</p>
+      </div>
+      <button type="button" className={s.textButton} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka daftar review</button>
+     </div>
+     {dueQueue.length>0?(
+      <div className={s.dueQueueList}>
+       {dueQueue.map((item:any)=>(
+        <button type="button" key={item.id} className={s.dueQueueItem} onClick={()=>navigate('detail',item.id,'Sertifikasi')}>
+         <div className={s.dueQueueInfo}>
+          <strong>{documentDisplayTitle(item.title)}</strong>
+          <span>{item.code} · {item.department} · Versi {item.activeVersion}</span>
+         </div>
+         <Badge tone="yellow">{item.reviewStatus==='overdue'?'Jatuh tempo':item.reviewStatus==='version_changed'?'Versi baru':'Perlu review'}</Badge>
+        </button>
+       ))}
+      </div>
+     ):<div className={s.empty}><IconCheckCircle size={30}/><h3>Seluruh dokumen telah direview</h3><p>Tidak ada antrean pemeriksaan yang tertunda saat ini.</p></div>}
     </section>
    </div>
 
    <div className={s.dashboardColumns}>
     <section className={s.panel}>
      <div className={s.sectionHead}>
-      <div><h2>Dokumen terbaru</h2><p>Pembaruan terakhir pada register dokumen aktif.</p></div>
-      <button className={s.textButton} onClick={()=>navigate('documents',undefined,'')}>Lihat semua</button>
+      <div>
+       <h2>Pembaruan Register Terbaru</h2>
+       <p>Dokumen aktif yang terakhir diunggah atau diperbarui.</p>
+      </div>
+      <button className={s.textButton} onClick={()=>navigate('documents',undefined,'')}>Lihat seluruh register</button>
      </div>
-     {viewState||(stats?.recent?.length?<div className={s.recentList}>{stats.recent.map((d:any)=><button className={s.recentRow} key={d.id} onClick={()=>navigate('detail',d.id)}><div className={s.fileIcon}><IconFileText size={16}/></div><div><strong>{documentDisplayTitle(d.title)}</strong><span>{d.formats&&<span className={s.docFormatPill}>{String(d.formats).split(',')[0]}</span>}{d.code} · {d.department}</span></div><Badge>Versi {d.activeVersion}</Badge></button>)}</div>:<div className={s.empty}><IconDocuments size={34}/><h3>Register siap diisi</h3><p>Belum ada dokumen. Upload file atau ZIP untuk mulai menyusun daftar dokumen.</p>{canUpload&&<button className={s.secondary} onClick={()=>navigate('upload')}>Upload pertama</button>}</div>)}
+     {viewState||(stats?.recent?.length?(
+      <div className={s.compactTableWrap}>
+       <table>
+        <thead>
+         <tr>
+          <th>Dokumen &amp; Nomor Mutu</th>
+          <th>Bidang</th>
+          <th>Versi</th>
+         </tr>
+        </thead>
+        <tbody>
+         {stats.recent.map((d:any)=>(
+          <tr key={d.id}>
+           <td data-label="Dokumen">
+            <button type="button" className={s.docTitle} onClick={()=>navigate('detail',d.id)}>{documentDisplayTitle(d.title)}</button>
+            <span className={s.subline}>
+             {d.formats&&<span className={s.docFormatPill}>{String(d.formats).split(',')[0]}</span>}
+             {d.code} · {d.kind}
+            </span>
+           </td>
+           <td data-label="Bidang">{d.department}</td>
+           <td data-label="Versi" className={s.nowrap}>
+            <Badge tone="blue">V{d.activeVersion}{d.revision!==undefined&&d.revision!==null?` · Rev ${d.revision}`:''}</Badge>
+           </td>
+          </tr>
+         ))}
+        </tbody>
+       </table>
+      </div>
+     ):<div className={s.empty}><IconDocuments size={34}/><h3>Register siap diisi</h3><p>Belum ada dokumen. Upload file atau ZIP untuk mulai menyusun daftar dokumen.</p>{canUpload&&<button className={s.secondary} onClick={()=>navigate('upload')}>Upload pertama</button>}</div>)}
     </section>
 
     <section className={s.panel}>
      <div className={s.sectionHead}>
-      <div><h2>Akses Tata Kelola</h2><p>Modul relasi dokumen, regulasi internal, dan log audit.</p></div>
+      <div>
+       <h2>Jejak Aktivitas &amp; Regulasi</h2>
+       <p>Log audit sistem terbaru dan pintasan tata kelola.</p>
+      </div>
+      <button type="button" className={s.textButton} onClick={()=>navigate('audit')}>Semua log</button>
      </div>
-     <div className={s.attentionCard}>
-      <div className={s.attentionItem}><div><strong>Peta Hubungan Dokumen</strong><p>Hierarki Level 1 sampai 5 dari Pedoman Mutu hingga Formulir.</p></div><button className={s.secondary} onClick={()=>navigate('map')}>Buka Peta</button></div>
-      <div className={s.attentionItem}><div><strong>Ketetapan &amp; Peraturan</strong><p>Direktori regulasi Lembaga dan ketetapan Internal.</p></div><button className={s.secondary} onClick={()=>navigate('documents',undefined,'Peraturan/Internal')}>Telusuri</button></div>
-      <div className={s.attentionItem}><div><strong>Histori Aktivitas</strong><p>Catatan unggahan, revisi, konversi, dan unduhan pengguna.</p></div><button className={s.secondary} onClick={()=>navigate('audit')}>Riwayat</button></div>
+     {recentAudit.length>0?(
+      <ul className={s.auditFeed}>
+       {recentAudit.map((ev:any)=>(
+        <li key={ev.id} className={s.auditFeedItem}>
+         <strong>{actionLabels[ev.action]||String(ev.action).replaceAll('_',' ')}</strong>
+         <span>{ev.actorName} · {date(ev.createdAt)}</span>
+        </li>
+       ))}
+      </ul>
+     ):<p className={s.muted}>Aktivitas akan tercatat otomatis saat pengguna mengakses atau memperbarui dokumen.</p>}
+     <div className={s.moduleShortcuts}>
+      <button type="button" className={s.secondary} onClick={()=>navigate('documents',undefined,'Ketetapan/Internal')}><IconDocuments size={15}/>Ketetapan</button>
+      <button type="button" className={s.secondary} onClick={()=>navigate('documents',undefined,'Peraturan/Internal')}><IconFolder size={15}/>Peraturan</button>
      </div>
     </section>
    </div>
