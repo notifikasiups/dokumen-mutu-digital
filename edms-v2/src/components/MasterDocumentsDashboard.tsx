@@ -17,7 +17,7 @@ export function MasterDocumentsDashboard({onSelect,onOpen}:{onSelect:(category:s
   term?'folders?category=Sertifikasi&search='+encodeURIComponent(term):null,250
  );
  return <div className={s.dashboard}>
-  <header className={s.header}><h1>Master Dokumen</h1><p>Pilih layanan utama untuk menelusuri kategori, prosedur, dan standar dokumen mutu.</p></header>
+  <header className={s.header}><h1>Master Dokumen</h1></header>
   <section className={s.searchPanel} role="search" aria-label="Pencarian dokumen">
    <label htmlFor="master-search">Cari dokumen</label>
    <div className={s.searchField}><input id="master-search" type="search" value={search} placeholder="Judul atau nomor mutu Sertifikasi" onChange={e=>setSearch(e.target.value)}/>

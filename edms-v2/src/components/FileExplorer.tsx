@@ -165,30 +165,45 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
   }catch(e:any){setError(e.message);}finally{setBusy(false);}
  }
  const renderDocumentList=(items:DocumentRow[],searchMode=false,labels?:Map<string,{number:string;title:string}>)=>items.length>0&&(
-  <ul className={s.records} aria-label="Daftar dokumen">
-   {items.map((doc,index)=>{
-    const attachment=labels?.get(doc.id);
-    const title=attachment?.title||documentDisplayTitle(doc.title);
-    const qualityNumber=attachment?'Lampiran '+attachment.number:isGeneratedCode(doc.code)?'Belum tercatat':doc.code;
-    const meta=<div className={s.recordMeta}><span>Nomor mutu · {qualityNumber}</span><span>Revisi · {doc.revision??'Belum tercatat'}</span><span>Tanggal pengesahan · {doc.documentDate?displayDate(doc.documentDate):'Belum tercatat'}</span></div>;
-    return <li key={doc.id} className={s.record}>
-    {policy?<details className={s.policyDocument}><summary><span className={s.ordinal}>{index+1}.</span> {title}</summary>
-     <p>Versi aktif {doc.activeVersion} · Revisi {doc.revision??'belum tercatat'}</p>
-     <p>Format tersedia · {(doc.formats||'').split(',').filter(Boolean).map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat'}</p>
-     {meta}<button className={w.secondary} onClick={()=>open(doc.id)}>Buka dokumen</button>
-    </details>:<div className={s.recordIdentity}>{!attachment&&<span className={s.ordinal}>{index+1}.</span>}
-     <div><button className={s.recordTitle} onClick={()=>open(doc.id)}>{title}</button>
-      {meta}{searchMode&&<small>{doc.folderPath||doc.category||'Tingkat utama'}</small>}
+  <>
+   {!policy&&<div className={s.recordsHeader} aria-hidden="true"><span>Dokumen &amp; Nomor Mutu</span><span>Revisi</span><span>Tgl Pengesahan</span><span>Status Review</span><span style={{textAlign:'right'}}>Tindakan</span></div>}
+   <ul className={s.records} aria-label="Daftar dokumen">
+    {items.map((doc,index)=>{
+     const attachment=labels?.get(doc.id);
+     const isLampiranKind=doc.kind.toLocaleLowerCase('id')==='lampiran';
+     const fallbackLampiran=!attachment&&isLampiranKind?attachmentLabels(items).get(doc.id):undefined;
+     const resolvedAttachment=attachment||fallbackLampiran;
+     const title=resolvedAttachment?.title||documentDisplayTitle(doc.title);
+     const qualityNumber=resolvedAttachment?'Lampiran '+resolvedAttachment.number:isGeneratedCode(doc.code)?'Belum tercatat':doc.code;
+     const formattedApproval=doc.documentDate?displayDate(doc.documentDate):'—';
+     const formatBadges=(doc.formats||'').split(',').filter(Boolean).map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat';
+     const meta=<div className={s.recordMeta}><span>Nomor mutu · {qualityNumber}</span><span className={w.srOnly}>Revisi · {doc.revision??'Belum tercatat'}</span><span className={w.srOnly}>Tanggal pengesahan · {doc.documentDate?displayDate(doc.documentDate):'Belum tercatat'}</span></div>;
+     return <li key={doc.id} className={s.record}>
+     {policy?<details className={s.policyDocument}><summary><span><span className={s.ordinal}>{index+1}.</span> {title}</span><span className={s.policyChevron} aria-hidden="true">▾</span></summary>
+      <div className={s.policyInfoBox}>
+       <p>Versi aktif {doc.activeVersion} · Revisi {doc.revision??'belum tercatat'}{doc.documentDate?' · Disahkan '+displayDate(doc.documentDate):''}</p>
+       <p>Format tersedia · {formatBadges}</p>
+       {meta}
+       <div className={s.policyFormatRow}><button className={w.primary} onClick={()=>open(doc.id)}>Buka dokumen &amp; unduh Word / PDF</button></div>
+      </div>
+     </details>:<>
+      <div className={s.recordIdentity}>{!resolvedAttachment&&<span className={s.ordinal}>{index+1}.</span>}
+       <div className={s.recordBody}><button className={s.recordTitle} onClick={()=>open(doc.id)}>{title}</button>
+        {meta}{searchMode&&<small>{doc.folderPath||doc.category||'Tingkat utama'}</small>}
+       </div>
+      </div>
+      <div><span className={s.revisionBadge}>Rev {doc.revision??'00'}</span></div>
+      <div className={s.approvalDateCol}>{formattedApproval}</div>
+     </>}
+      <ReviewStatus document={doc}/>
+      <div className={s.recordActions}>
+      {doc.reviewDue&&doc.canReview&&<button type="button" className={s.markReview} disabled={reviewing===doc.id}
+       aria-label={'Tandai direview: '+doc.title} onClick={()=>markReviewed(doc)}><IconCheck size={15}/>{reviewing===doc.id?'Menyimpan…':'Tandai direview'}</button>}
+      <button type="button" className={w.secondary} aria-label={'Opsi dokumen '+doc.title} onClick={()=>setManagedDocument(doc)}>Detail</button>
      </div>
-    </div>}
-     <ReviewStatus document={doc}/>
-     <div className={s.recordActions}>
-     {doc.reviewDue&&doc.canReview&&<button type="button" className={s.markReview} disabled={reviewing===doc.id}
-      aria-label={'Tandai direview: '+doc.title} onClick={()=>markReviewed(doc)}><IconCheck size={15}/>{reviewing===doc.id?'Menyimpan…':'Tandai direview'}</button>}
-     <button type="button" className={w.secondary} aria-label={'Opsi dokumen '+doc.title} onClick={()=>setManagedDocument(doc)}>Detail</button>
-    </div>
-   </li>;})}
-  </ul>
+    </li>;})}
+   </ul>
+  </>
  );
  return <>
   <div className={w.pageHead}><div><h1>{initialCategory==='Sertifikasi'?'Dokumen Mutu Sertifikasi':initialCategory?.replace('/', ' / ')||'Register Dokumen'}</h1></div><div className={s.headActions}>{canUpload&&onUpload&&(!policy||!view.folder||view.folder.canManage)&&<button className={w.primary} onClick={onUpload}><IconPlus/>Upload dokumen</button>}{canManage&&(!current||view.folder?.canManage)&&(!initialCategory||!!current)&&<button className={w.secondary} onClick={()=>setShowCreate(value=>!value)} aria-expanded={showCreate}><IconPlus/>Folder baru</button>}<button className={w.secondary} onClick={()=>load()} disabled={loading||busy}><IconRefresh/>Muat ulang</button></div></div>
@@ -201,7 +216,7 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
      <div className={s.locationBar}>{current&&(!policy||current!==categoryIndex?.explicit?.id)&&<button className={w.secondary} disabled={!current||loading||busy} onClick={()=>{setSearch('');if(categoryIndex?.explicit?.id===current)onAll();else setCurrent(view.folder?.parentId||null);}}><IconArrowLeft/>Kembali</button>}<nav className={s.breadcrumb} aria-label="Lokasi dokumen">{!policy&&<button onClick={()=>{if(initialCategory)onAll();else{setCurrent(null);setResults(null);}}} aria-current={!current?'page':undefined}>Semua kelompok</button>}{view.breadcrumb.map((part,index)=><span key={part.id}><span aria-hidden="true">/</span><button onClick={()=>setCurrent(part.id)} aria-current={index===view.breadcrumb.length-1?'page':undefined}>{part.name.toLocaleLowerCase('id')==='lampiran'?'Lampiran':part.name}</button></span>)}</nav></div>
     {canManage&&(!current||view.folder?.canManage)&&showCreate&&<form className={s.create} onSubmit={createFolder}><label>Folder baru<input value={newName} onChange={e=>setNewName(e.target.value)} maxLength={500} placeholder={current?'Nama subfolder':'Nama kategori akar'} required/></label>{!current&&editsAllDepartments(user)&&<label>Bidang kategori<select value={department} onChange={e=>setDepartment(e.target.value)} required><option value="">Pilih bidang</option>{masters.filter(m=>m.type==='department'&&m.isActive).map(m=><option key={m.id} value={m.value}>{m.label}</option>)}</select></label>}<button className={w.primary} disabled={busy||!newName.trim()}><IconPlus/>Buat folder</button></form>}
     {loading?<p role="status" className={w.empty}>Memuat isi folder…</p>:<div className={folders.length&&(visibleDocuments.length||visibleAttachmentCount)?s.registerSplit:undefined}>
-      {folders.length>0&&<section className={s.folderIndex} aria-labelledby="folder-index-heading"><div className={s.folderIndexHead}><div><h2 id="folder-index-heading">{!current||current===categoryIndex?.explicit?.id||view.folder?.name.trim().toLocaleLowerCase('id')==='kelompok dokumen'?'Kelompok dokumen':'Subkelompok dokumen'} ({folders.length})</h2></div></div><ol className={initialCategory==='Sertifikasi'||policy?s.bannerList:s.folderList}>{folders.map((folder,index)=><li key={folder.id} className={s.folderItem}><button className={s.groupLink} onClick={()=>setCurrent(folder.id)} aria-label={folder.name}><strong><span className={s.ordinal}>{index+1}.</span> {folder.name.replace(/^\d+\s*[.)]\s+(?=\S)/,'')}</strong><span className={s.folderMeta}><span>{folder.department||view.folder?.department||'Bidang belum ditentukan'}</span><span>Diubah {displayDate(folder.updatedAt)}</span></span><span className={s.groupArrow} aria-hidden="true">›</span></button><div className={s.folderActions}>{folder.canManage&&<button className={s.manageButton} aria-label={"Kelola folder "+folder.name} title="Opsi kelompok" onClick={()=>setManaged(folder)}><OptionsIcon/></button>}</div></li>)}</ol></section>}
+      {folders.length>0&&<section className={s.folderIndex} aria-labelledby="folder-index-heading"><div className={s.folderIndexHead}><div><h2 id="folder-index-heading">{!current||current===categoryIndex?.explicit?.id||view.folder?.name.trim().toLocaleLowerCase('id')==='kelompok dokumen'?'Kelompok dokumen':'Subkelompok dokumen'} ({folders.length})</h2></div></div><ol className={s.bannerList}>{folders.map((folder,index)=><li key={folder.id} className={s.folderItem}><button className={s.groupLink} onClick={()=>setCurrent(folder.id)} aria-label={folder.name}><span className={s.groupLinkIcon} aria-hidden="true"><FolderIcon/></span><strong><span className={s.ordinal}>{index+1}.</span> {folder.name.replace(/^\d+\s*[.)]\s+(?=\S)/,'')}</strong><span className={s.folderMeta}><span>{folder.department||view.folder?.department||'Bidang belum ditentukan'}</span><span>Diubah {displayDate(folder.updatedAt)}</span></span><span className={s.groupArrow} aria-hidden="true">›</span></button><div className={s.folderActions}>{folder.canManage&&<button className={s.manageButton} aria-label={"Kelola folder "+folder.name} title="Opsi kelompok" onClick={()=>setManaged(folder)}><OptionsIcon/></button>}</div></li>)}</ol></section>}
       <div className={s.registerBody}>{visibleDocuments.length>0&&<><div className={s.registerHead}><div><h2>{current&&view.folder?'Dokumen · '+view.folder.name:'Dokumen'} ({visibleDocuments.length})</h2></div></div>{renderDocumentList(visibleDocuments)}</>}
       {visibleAttachmentGroups.map((group,index)=><section key={group.folder?.id||'lampiran-inline-'+index} className={s.attachmentGroup} aria-labelledby={'attachment-heading-'+index}><div className={s.registerHead}><div><h2 id={'attachment-heading-'+index}>Lampiran ({group.documents.length})</h2>{group.folder?.relativePath&&group.folder.relativePath.toLowerCase()!=='lampiran'&&<p>{group.folder.relativePath}</p>}</div>{group.folder?.canManage&&<button className={s.manageButton} aria-label={'Kelola kelompok Lampiran '+(group.folder.path||'')} onClick={()=>setManaged(group.folder)}>Kelola Lampiran</button>}</div>{renderDocumentList(group.documents,false,attachmentLabels(group.folder?attachmentGroups.find(source=>source.folder?.id===group.folder?.id)?.documents||[]:directAttachments))}</section>)}
       {((documents.length>0&&!visibleDocuments.length)||attachmentDocumentCount>visibleAttachmentCount)&&<div className={w.empty}><h3>Tidak ada dokumen yang sesuai</h3><p>Coba ubah bidang, jenis, atau status review yang dipilih.</p><button type="button" className={w.secondary} onClick={clearFilters}>Hapus filter</button></div>}
@@ -221,7 +236,7 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
   </dialog>
   <dialog ref={documentDialog} className={s.dialog} aria-labelledby="document-dialog-title" onCancel={e=>{if(busy)e.preventDefault();else setManagedDocument(null);}} onClose={()=>setManagedDocument(null)}>
    {managedDocument&&<div key={managedDocument.id}><div className={s.dialogHead}><div><h2 id="document-dialog-title">Kelola file dokumen</h2><p>{attachmentDetails?.title||documentDisplayTitle(managedDocument.title)}</p></div><button className={w.secondary} disabled={busy} onClick={()=>setManagedDocument(null)}>Tutup</button></div>{error&&<p role="alert" className={w.error}>{error}</p>}
-    <p>Tanggal pengesahan · {managedDocument.documentDate?displayDate(managedDocument.documentDate):'Belum tercatat'}</p><p className={w.muted}>Terakhir diubah · {displayDate(managedDocument.updatedAt)} · {documentDateStatus(managedDocument.dateStatus)}</p>
+    <p><strong>{managedDocument.documentDate?displayDate(managedDocument.documentDate):'Tanggal pengesahan belum diisi'}</strong></p><p className={w.muted}>Terakhir diubah · {displayDate(managedDocument.updatedAt)} · {documentDateStatus(managedDocument.dateStatus)}</p>
     {managedDocument.lastReviewedAt&&<p className={w.muted}>Review terakhir · {reviewDate(managedDocument.lastReviewedAt)} · {managedDocument.lastReviewedByName||'—'}</p>}
     <div className={w.actions}><button className={w.secondary} onClick={()=>{setManagedDocument(null);open(managedDocument.id);}}>Buka detail dokumen</button></div>
     {user.role==='Super user'&&managedDocument.reviewDueAt&&['current','overdue'].includes(managedDocument.reviewStatus)&&<ReviewSchedule dueAt={managedDocument.reviewDueAt} custom={managedDocument.customSchedule} clockOffset={clock} busy={busy} onSave={saveSchedule}/>}

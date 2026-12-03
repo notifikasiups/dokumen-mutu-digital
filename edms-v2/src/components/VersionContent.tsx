@@ -34,8 +34,8 @@ export function WorkbookPreview({fileId}:{fileId:string}){
  </section>;
 }
 
-export function RevisionComparison({before,after}:{before:Snapshot;after:Snapshot}){
- const [open,setOpen]=useState(false),[left,setLeft]=useState(''),[right,setRight]=useState('');
+export function RevisionComparison({before,after,autoOpen=false}:{before:Snapshot;after:Snapshot;autoOpen?:boolean}){
+ const [open,setOpen]=useState(autoOpen),[left,setLeft]=useState(''),[right,setRight]=useState('');
  const earlier=before.files.filter(f=>f.origin==='original'),later=after.files.filter(f=>f.origin==='original');
  const matched=later.filter(f=>earlier.some(old=>old.extension===f.extension));
  const current=matched.find(f=>f.id===right)||matched[0],options=earlier.filter(f=>f.extension===current?.extension);

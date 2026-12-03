@@ -1,0 +1,254 @@
+.studio {
+  margin-top: 20px;
+  padding: 22px;
+  border: 1.5px solid var(--brand-border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f7fbfd 0%, #ffffff 120px);
+  box-shadow: var(--shadow-md);
+}
+
+.studioHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.studioHead h3 {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.studioHead p {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.signLayout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.padCard {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.padLabel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12.5px;
+  font-weight: 680;
+  color: var(--ink);
+}
+
+.padCanvasWrap {
+  border: 1.5px dashed #7aaec0;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+  position: relative;
+}
+
+.padCanvas {
+  display: block;
+  width: 100%;
+  height: 155px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.inkSwatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+}
+
+.swatchActive {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--brand);
+}
+
+.pageViewer {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pageToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+.pageStage {
+  position: relative;
+  width: 100%;
+  max-width: 740px;
+  margin: 0 auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  user-select: none;
+}
+
+.pageImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.sigBox {
+  position: absolute;
+  border: 2px dashed var(--brand);
+  background: rgba(0, 125, 154, 0.08);
+  border-radius: 6px;
+  cursor: move;
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.sigBox img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sigSigner {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 650;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.86);
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Word Web Editor */
+.wordPaper {
+  display: grid;
+  gap: 8px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding: 24px clamp(16px, 3vw, 36px);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: inset 0 1px 3px rgba(15, 41, 54, 0.04);
+}
+
+.paragraphRow {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.pNum {
+  font-size: 11px;
+  color: #879ca8;
+  font-variant-numeric: tabular-nums;
+  padding-top: 8px;
+  text-align: right;
+  user-select: none;
+}
+
+.pInput {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 14px;
+  line-height: 1.6;
+  background: transparent;
+  color: var(--ink);
+  resize: vertical;
+  min-height: 38px;
+}
+
+.pInput:hover {
+  border-color: var(--line);
+  background: #fafcfd;
+}
+
+.pInput:focus {
+  border-color: var(--brand);
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(0, 125, 154, 0.12);
+}
+
+.pHeading1 {
+  font-size: 18px;
+  font-weight: 720;
+}
+
+.pHeading2 {
+  font-size: 15.5px;
+  font-weight: 680;
+}
+
+.saveBar {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.saveBar label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .signLayout {
+    grid-template-columns: 1fr;
+  }
+  .saveBar {
+    grid-template-columns: 1fr;
+  }
+}

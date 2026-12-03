@@ -1,4 +1,7 @@
-/* Corporate Document Register & Folder Explorer */
+/* ==========================================================================
+   PLN ENTERPRISE DOCUMENT REGISTER & HIERARCHICAL FOLDER SYSTEM
+   ========================================================================== */
+
 .headActions {
   display: flex;
   align-items: center;
@@ -14,7 +17,7 @@
   padding: 14px 16px;
   background: var(--surface-subtle);
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: 13px;
   margin-bottom: 18px;
 }
 
@@ -36,18 +39,18 @@
   align-items: center;
   gap: 9px;
   min-height: 42px;
-  padding: 0 6px 0 12px;
+  padding: 0 6px 0 13px;
   border: 1px solid var(--line-strong);
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface);
   min-width: 0;
   box-shadow: var(--shadow-xs);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .search:focus-within {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(0, 125, 154, 0.14);
+  border-color: var(--pln-cyan);
+  box-shadow: 0 0 0 3.5px rgba(0, 162, 185, 0.14);
 }
 
 .search svg {
@@ -69,8 +72,8 @@
 
 .search button {
   min-height: 32px;
-  padding: 6px 12px;
-  border-radius: 7px;
+  padding: 6px 13px;
+  border-radius: 8px;
   font-size: 12.5px;
 }
 
@@ -79,7 +82,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  padding-top: 8px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
 }
 
@@ -93,9 +96,10 @@
   gap: 5px;
   min-width: 0;
   color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .filter select,
@@ -103,12 +107,14 @@
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  padding: 8px 32px 8px 10px;
+  padding: 8px 32px 8px 11px;
   border-color: var(--line-strong);
-  border-radius: 8px;
+  border-radius: 9px;
   color: var(--ink);
   font-size: 13px;
   font-weight: 540;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .filterSummary {
@@ -117,13 +123,13 @@
   justify-content: space-between;
   gap: 12px;
   margin: -4px 0 16px;
-  padding: 9px 14px;
-  border-radius: 9px;
+  padding: 10px 15px;
+  border-radius: 10px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  color: #0d4b5d;
+  color: var(--pln-deep);
   font-size: 12.5px;
-  font-weight: 560;
+  font-weight: 600;
 }
 
 .locationBar {
@@ -133,7 +139,7 @@
   padding: 10px 14px;
   background: var(--surface-subtle);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 11px;
   margin-bottom: 20px;
   min-width: 0;
 }
@@ -154,14 +160,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #8b9fa9;
+  color: #94A3B8;
 }
 
 .breadcrumb button {
   border: 0;
   background: none;
-  color: var(--brand);
-  padding: 3px 2px;
+  color: var(--pln-deep);
+  padding: 3px 4px;
+  border-radius: 5px;
   font-weight: 620;
   text-align: left;
   overflow-wrap: anywhere;
@@ -169,14 +176,15 @@
 }
 
 .breadcrumb button:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  background: var(--brand-soft);
+  color: var(--pln-cyan);
 }
 
 .breadcrumb button[aria-current="page"] {
   color: var(--ink);
-  font-weight: 700;
-  text-decoration: none;
+  font-weight: 720;
+  background: #E2E8F0;
+  padding: 3px 9px;
 }
 
 .create {
@@ -187,7 +195,7 @@
   padding: 16px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  border-radius: 11px;
+  border-radius: 12px;
   margin-bottom: 20px;
 }
 
@@ -195,7 +203,7 @@
   display: grid;
   gap: 6px;
   font-size: 12.5px;
-  font-weight: 640;
+  font-weight: 650;
   min-width: 200px;
   flex: 1;
 }
@@ -224,7 +232,7 @@
   margin-top: 4px;
 }
 
-/* Folder Cards & Group Banners */
+/* Full-Width Architectural Stacked Banners for Folder Groups */
 .registerSplit {
   display: block;
 }
@@ -235,7 +243,7 @@
 
 .folderIndex {
   padding: 0;
-  margin: 4px 0 26px;
+  margin: 4px 0 28px;
 }
 
 .folderIndexHead,
@@ -250,8 +258,8 @@
 .folderIndexHead h2,
 .registerHead h2 {
   color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 15.5px;
+  font-weight: 740;
   letter-spacing: -0.015em;
 }
 
@@ -263,22 +271,14 @@
   line-height: 1.5;
 }
 
-.folderList {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
+.folderList,
 .bannerList {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .folderItem {
@@ -287,81 +287,105 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 8px 10px 8px 12px;
+  padding: 6px 12px 6px 8px;
   border: 1px solid var(--line);
-  border-left: 3.5px solid var(--brand);
-  border-radius: 10px;
+  border-left: 4px solid var(--pln-deep);
+  border-radius: 13px;
   background: var(--surface);
   box-shadow: var(--shadow-xs);
-  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  transition: border-color 150ms ease, background 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 .folderItem:hover {
-  border-color: #88bccb;
-  border-left-color: var(--brand);
-  background: #fafdfe;
-  box-shadow: var(--shadow-sm);
-}
-
-.bannerList .folderItem {
-  padding: 10px 14px;
-  border-left-width: 4px;
-  background: linear-gradient(90deg, #f6fbfd 0%, #ffffff 42%);
+  border-color: var(--pln-cyan);
+  border-left-color: var(--pln-cyan);
+  background: linear-gradient(90deg, #F5FBFD 0%, #FFFFFF 48%);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 .groupLink {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 14px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 3px 15px;
   align-items: center;
   width: 100%;
   min-width: 0;
-  padding: 6px 8px;
+  min-height: 60px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 9px;
   background: transparent;
   color: var(--ink);
   text-align: left;
 }
 
-.groupLink:hover {
+.groupLinkIcon {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
   background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--pln-deep);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.folderItem:hover .groupLinkIcon {
+  background: var(--pln-deep);
+  border-color: var(--pln-deep);
+  color: #FFFFFF;
 }
 
 .groupLink strong {
-  font-size: 14.5px;
-  font-weight: 680;
-  line-height: 1.4;
+  grid-column: 2;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.38;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-.bannerList .groupLink strong {
-  font-size: 15.5px;
-}
-
 .folderMeta {
-  grid-column: 1;
+  grid-column: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
   margin: 0;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .folderMeta span:first-child {
-  color: var(--ink-secondary);
-  font-weight: 600;
+  color: var(--pln-deep);
+  font-weight: 640;
 }
 
 .groupArrow {
-  grid-column: 2;
+  grid-column: 3;
   grid-row: 1 / 3;
-  color: var(--brand);
-  font-size: 20px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--pln-deep);
+  font-size: 18px;
   font-weight: 600;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.folderItem:hover .groupArrow {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--pln-cyan);
 }
 
 .folderActions {
@@ -393,7 +417,7 @@
 
 .manageButton:hover {
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--pln-deep);
   border-color: var(--brand-border);
 }
 
@@ -403,28 +427,55 @@
   padding: 0;
 }
 
-/* Document Records List */
+/* Enterprise Data Grid for Document Register */
+.recordsHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 106px 148px 190px 186px;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 20px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--pln-deep);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 760;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border-radius: 14px 14px 0 0;
+}
+
 .records {
   list-style: none;
   padding: 0;
-  margin: 0 0 24px;
+  margin: 0 0 26px;
   border: 1px solid var(--line);
-  border-top: 3px solid var(--brand);
-  border-radius: 12px;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
   background: var(--surface);
-  box-shadow: var(--shadow-xs);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
   container-type: inline-size;
 }
 
+.records:not(.recordsHeader + .records) {
+  border-top: 1px solid var(--line);
+  border-radius: 14px;
+}
+
 .record {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 106px 148px 190px 186px;
   align-items: center;
-  gap: 8px 20px;
-  padding: 16px 18px;
+  gap: 10px 14px;
+  padding: 15px 20px;
   border-bottom: 1px solid var(--line);
   transition: background 120ms ease;
+}
+
+.record:has(.policyDocument) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 12px 16px;
 }
 
 .record:last-child {
@@ -432,19 +483,20 @@
 }
 
 .record:hover {
-  background: #fafcfd;
+  background: #F8FBFD;
 }
 
 .ordinal {
-  color: var(--muted);
+  color: #94A3B8;
   font-variant-numeric: tabular-nums;
-  margin-inline-end: 0.35em;
-  font-weight: 650;
+  min-width: 24px;
+  font-weight: 700;
+  font-size: 13px;
 }
 
 .record .recordIdentity {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   align-items: baseline;
   gap: 6px;
   min-width: 0;
@@ -454,6 +506,10 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.recordBody {
+  min-width: 0;
+}
+
 .recordTitle {
   display: block;
   text-align: left;
@@ -461,14 +517,14 @@
   border: 0;
   padding: 0;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 680;
-  line-height: 1.45;
+  line-height: 1.42;
   overflow-wrap: anywhere;
 }
 
 .recordTitle:hover {
-  color: var(--brand);
+  color: var(--pln-deep);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -476,7 +532,8 @@
 .recordMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  align-items: center;
+  gap: 5px 12px;
   margin-top: 5px;
   font-size: 12px;
   color: var(--muted);
@@ -484,23 +541,51 @@
 }
 
 .recordMeta span:first-child {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 8px;
+  border-radius: 5px;
+  background: var(--surface-muted);
   color: var(--ink-secondary);
+  font-weight: 640;
+  font-size: 11.5px;
+}
+
+.revisionBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  color: var(--pln-deep);
+  font-size: 12px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  width: fit-content;
+}
+
+.approvalDateCol {
+  font-size: 12.5px;
   font-weight: 600;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .reviewCell {
   min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  grid-column: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  grid-column: auto;
 }
 
 .reviewCell small {
   margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.35;
   color: var(--muted);
 }
 
@@ -535,10 +620,11 @@
 .recordActions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 8px;
-  grid-column: 2;
-  grid-row: 1 / 3;
+  gap: 7px;
+  grid-column: auto;
+  grid-row: auto;
 }
 
 .markReview {
@@ -547,67 +633,111 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
-  min-height: var(--control-height);
-  padding: 7px var(--control-inline);
-  border: 1px solid var(--brand);
-  border-radius: var(--control-radius);
-  background: var(--brand);
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--pln-deep);
+  border-radius: 8px;
+  background: var(--pln-deep);
   color: #fff;
-  font-size: 12.5px;
-  font-weight: 640;
+  font-size: 12px;
+  font-weight: 650;
   line-height: 1.3;
-  box-shadow: 0 1px 2px rgba(0, 125, 154, 0.2);
+  box-shadow: 0 1px 2px rgba(3, 91, 113, 0.2);
 }
 
 .markReview:hover:not(:disabled) {
-  background: var(--brand-hover);
-  border-color: var(--brand-hover);
+  background: var(--pln-deep-dark);
+  border-color: var(--pln-deep-dark);
 }
 
+/* Policy Banner Dropdown (Ketetapan & Peraturan) */
 .policyDocument {
   grid-column: 1 / -1;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 14px 18px;
   border: 1px solid var(--line);
-  border-inline-start: 4px solid var(--brand);
-  border-radius: 9px;
-  background: var(--surface-subtle);
+  border-left: 4px solid var(--pln-cyan);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.policyDocument:hover {
+  border-color: var(--pln-cyan);
+  box-shadow: var(--shadow-sm);
 }
 
 .policyDocument summary {
   cursor: pointer;
-  font-weight: 680;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--ink);
+  list-style: none;
   overflow-wrap: anywhere;
 }
 
-.policyDocument p {
-  margin: 8px 0;
-  font-size: 13px;
+.policyDocument summary::-webkit-details-marker {
+  display: none;
 }
 
-.policyDocument button {
-  margin-top: 10px;
+.policyChevron {
+  color: var(--pln-deep);
+  font-size: 14px;
+  transition: transform 150ms ease;
+  flex-shrink: 0;
+}
+
+.policyDocument[open] .policyChevron {
+  transform: rotate(180deg);
+}
+
+.policyInfoBox {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.policyDocument p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+
+.policyFormatRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .record:has(.policyDocument) .recordActions {
   grid-row: 2;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
 }
 
 /* Attachments Section */
 .attachmentGroup {
-  margin: 22px 0 24px;
+  margin: 24px 0 24px;
   padding: 0;
 }
 
 .attachmentGroup .registerHead {
-  border-top: 2px solid var(--yellow);
-  padding-top: 16px;
+  border-top: 2px solid var(--pln-yellow);
+  padding-top: 18px;
   margin-bottom: 12px;
 }
 
-.attachmentGroup .records {
-  border-top-color: #d4ad1c;
+.attachmentGroup .recordsHeader {
+  border-bottom-color: #D97706;
 }
 
 /* Trash & Dialogs */
@@ -620,7 +750,7 @@
 .trash summary {
   cursor: pointer;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 660;
 }
 
 .trash ul {
@@ -650,7 +780,7 @@
   overflow: auto;
   padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   color: var(--ink);
   background: var(--surface);
   box-shadow: var(--shadow-lg);
@@ -727,7 +857,7 @@
   margin: 16px 0;
   background: var(--surface-subtle);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .reviewReset {
@@ -748,7 +878,7 @@
 }
 
 .extraActions summary {
-  font-weight: 650;
+  font-weight: 660;
   color: var(--ink-secondary);
 }
 
@@ -769,15 +899,26 @@
   line-height: 1.5;
 }
 
-@container (max-width: 650px) {
+@media (max-width: 1024px) {
+  .recordsHeader {
+    display: none;
+  }
+  .records {
+    border-top: 3px solid var(--pln-deep);
+    border-radius: 14px;
+  }
+}
+
+@container (max-width: 900px) {
   .record {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding: 14px;
+    gap: 8px;
+    padding: 14px 16px;
   }
   .recordActions {
     grid-row: auto;
     grid-column: 1;
+    justify-content: flex-start;
   }
   .record:has(.policyDocument) .recordActions {
     grid-row: auto;

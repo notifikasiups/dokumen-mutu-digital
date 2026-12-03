@@ -8,47 +8,57 @@
 
 :root {
   color-scheme: light;
-  --control-radius: 8px;
+  --control-radius: 10px;
   --control-height: 40px;
-  --control-inline: 14px;
+  --control-inline: 16px;
   --control-weight: 600;
 
-  /* Corporate PLN & Enterprise Palette */
-  --brand: #007d9a;
-  --brand-hover: #00657d;
-  --brand-strong: #0d4b5d;
-  --brand-soft: #e6f4f8;
-  --brand-border: #b8dce6;
-  --yellow: #f4cc34;
-  --yellow-soft: #fff6cf;
-  --yellow-ink: #6e5200;
+  /* Official PT PLN (Persero) Digital Brand Guidelines */
+  --pln-deep: #035B71;       /* Pantone 7477 C - PLN Deep Corporate Teal */
+  --pln-deep-dark: #024455;
+  --pln-cyan: #00A2B9;       /* Pantone 3135 C - PLN Corporate Cyan */
+  --pln-electric: #00AFF0;   /* Pantone 2995 C - PLN Logo Electric Blue */
+  --pln-yellow: #FFD600;     /* PLN Gold/Yellow Digital Accent */
+  --pln-red: #ED1C24;
 
-  --ink: #0f2936;
-  --ink-secondary: #2e4b5b;
-  --muted: #556e7c;
-  --bg: #f3f6f8;
-  --surface: #ffffff;
-  --surface-subtle: #f8fbfc;
-  --line: #dbe4ea;
-  --line-strong: #c2d2dc;
-  --blue-light: #e6f4f8;
+  --brand: #035B71;
+  --brand-hover: #024658;
+  --brand-accent: #00A2B9;
+  --brand-soft: #EBF6F9;
+  --brand-soft-hover: #DCF0F5;
+  --brand-border: #BCE2EC;
 
-  --success-bg: #e7f6ee;
-  --success-ink: #19613e;
-  --success-border: #bce3cd;
+  --yellow: #FFD600;
+  --yellow-soft: #FFFBEB;
+  --yellow-ink: #854D0E;
 
-  --warning-bg: #fff5cc;
-  --warning-ink: #725400;
-  --warning-border: #f2da7d;
+  --ink: #0F172A;            /* Slate 900 */
+  --ink-secondary: #334155;  /* Slate 700 */
+  --muted: #64748B;          /* Slate 500 */
+  --bg: #F4F7FA;             /* Enterprise Neutral Canvas */
+  --surface: #FFFFFF;
+  --surface-subtle: #F8FAFC;
+  --surface-muted: #F1F5F9;
+  --line: #E2E8F0;
+  --line-strong: #CBD5E1;
+  --blue-light: #EBF6F9;
 
-  --danger-bg: #fef1f0;
-  --danger-ink: #992a24;
-  --danger-border: #f5c5c2;
+  --success-bg: #ECFDF5;
+  --success-ink: #065F46;
+  --success-border: #A7F3D0;
 
-  --shadow-xs: 0 1px 2px rgba(15, 41, 54, 0.04);
-  --shadow-sm: 0 2px 8px rgba(15, 41, 54, 0.05), 0 1px 2px rgba(15, 41, 54, 0.03);
-  --shadow-md: 0 8px 24px rgba(15, 41, 54, 0.08), 0 2px 6px rgba(15, 41, 54, 0.04);
-  --shadow-lg: 0 20px 48px rgba(15, 41, 54, 0.16), 0 4px 12px rgba(15, 41, 54, 0.06);
+  --warning-bg: #FFFBEB;
+  --warning-ink: #92400E;
+  --warning-border: #FDE68A;
+
+  --danger-bg: #FEF2F2;
+  --danger-ink: #991B1B;
+  --danger-border: #FECACA;
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 6px 18px -2px rgba(15, 23, 42, 0.07), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 20px 44px -8px rgba(15, 23, 42, 0.14), 0 6px 16px -4px rgba(15, 23, 42, 0.06);
 }
 
 * {
@@ -65,10 +75,11 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button,
@@ -85,12 +96,12 @@ a {
 
 button {
   cursor: pointer;
-  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.52;
+  opacity: 0.5;
 }
 
 a {
@@ -106,19 +117,19 @@ p {
 }
 
 h1 {
-  font-size: 28px;
+  font-size: 26px;
   line-height: 1.24;
   letter-spacing: -0.025em;
-  font-weight: 730;
+  font-weight: 750;
   color: var(--ink);
   text-wrap: balance;
 }
 
 h2 {
-  font-size: 17px;
+  font-size: 16.5px;
   line-height: 1.38;
   letter-spacing: -0.015em;
-  font-weight: 680;
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -134,12 +145,13 @@ select,
 textarea {
   border: 1px solid var(--line-strong);
   border-radius: var(--control-radius);
-  padding: 9px 12px;
+  padding: 9px 13px;
   color: var(--ink);
   background: var(--surface);
   max-width: 100%;
   min-width: 0;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  font-size: 13.5px;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
 
 textarea {
@@ -148,24 +160,30 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-  color: #6c828f;
+  color: #94A3B8;
+}
+
+input:hover:not(:disabled),
+select:hover:not(:disabled),
+textarea:hover:not(:disabled) {
+  border-color: #94A3B8;
 }
 
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(0, 125, 154, 0.14);
+  border-color: var(--pln-cyan);
+  box-shadow: 0 0 0 3.5px rgba(0, 162, 185, 0.16);
   outline: none;
 }
 
 :focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--pln-cyan);
   outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--yellow);
+  background: rgba(0, 162, 185, 0.2);
   color: var(--ink);
 }
 
@@ -183,7 +201,7 @@ table {
 thead th {
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
   padding: 12px 16px;
@@ -208,7 +226,8 @@ td {
   font-size: 13.5px;
 }
 
-tr:last-child td {
+tr:last-child td,
+tr:last-child th {
   border-bottom: 0;
 }
 
@@ -217,7 +236,7 @@ tbody tr {
 }
 
 tbody tr:hover {
-  background: #f9fcfd;
+  background: #F8FBFD;
 }
 
 td pre {
@@ -227,7 +246,7 @@ td pre {
   font-size: 12px;
   background: var(--surface-subtle);
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: 8px;
   border: 1px solid var(--line);
 }
 
@@ -240,7 +259,7 @@ progress {
   display: block;
   width: 100%;
   height: 8px;
-  accent-color: var(--brand);
+  accent-color: var(--pln-cyan);
   margin-top: 8px;
   border-radius: 999px;
 }
@@ -255,21 +274,21 @@ a svg {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #b5c6d0;
-  border-radius: 8px;
+  background: #CBD5E1;
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #96aebc;
+  background: #94A3B8;
 }
 
 ::-webkit-scrollbar-track {
-  background: #eef3f6;
+  background: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -285,16 +304,16 @@ select {
   line-height: 1.4;
   padding: 8px 36px 8px 12px;
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='17' viewBox='0 0 24 24' fill='none' stroke='%23556e7c' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 11px center;
-  background-size: 17px;
+  background-size: 16px;
   cursor: pointer;
 }
 
 select:disabled {
   cursor: not-allowed;
-  background-color: #f1f5f7;
+  background-color: var(--surface-muted);
   color: var(--muted);
 }
 
@@ -308,7 +327,7 @@ option {
   color: var(--ink);
 }
 
-/* Cetak detail entri Form Zoho saja (class dipasang sementara oleh tombol Cetak). */
+/* Print Zoho Form entry */
 @media print {
   body.print-entry * {
     visibility: hidden;
@@ -327,7 +346,7 @@ option {
   }
 }
 
-/* Use the available content width, including when a sidebar or filter is open. */
+/* Container-responsive data tables */
 main [data-record-region] {
   min-width: 0;
   max-width: 100%;
@@ -407,10 +426,10 @@ main [data-record-region] pre {
     content: attr(data-label);
     display: block;
     color: var(--muted);
-    font-size: 11px;
-    font-weight: 650;
+    font-size: 10.5px;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     margin-bottom: 2px;
   }
 }
@@ -421,13 +440,13 @@ dialog[open] {
   overflow-y: auto;
   overflow-wrap: anywhere;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--shadow-lg);
 }
 
 dialog::backdrop {
-  background: rgba(15, 41, 54, 0.48);
-  backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
 }
 
 dialog :is(button, input, select, textarea) {
@@ -436,6 +455,6 @@ dialog :is(button, input, select, textarea) {
 
 dialog button:focus-visible,
 main summary:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--pln-cyan);
   outline-offset: 2px;
 }

@@ -18,6 +18,7 @@ import {skipImportItem,resolveImportItem} from './import-actions.mjs';
 import {editsAllDepartments} from './document-classification.mjs';
 import {listDocumentMap,updateDocumentMap,readRegisteredDocumentDate} from './document-map.mjs';
 import {markDocumentReviewed,resetDocumentReview,scheduleDocumentReview} from './document-review.mjs';
+import {getPdfPagePreview,applyPdfSignature,readDocxEditableContent,saveDocxEditableContent} from './document-editor.mjs';
 import {zohoWebhook,zohoForms} from './zoho.mjs';
 const MAX_CHUNK=4*1024*1024;
 async function body(req,max=32768){const reader=req.body?.getReader();if(!reader)return Buffer.alloc(0);let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();fail('Payload terlalu besar',413);}chunks.push(value);}return Buffer.concat(chunks);}
@@ -104,6 +105,24 @@ export async function handle(req,segments){try{
  }
  if(area==='files'){
   const f=await getFile(key,user);
+  if(method==='GET'&&operation==='pdf-page'){
+   await rate(req,'pdf-page:'+user.id,120);
+   return response(await getPdfPagePreview(f.id,url.searchParams.get('page'),user));
+  }
+  if(method==='POST'&&operation==='sign'){
+   await rate(req,'sign:'+user.id,30);
+   const data=JSON.parse((await body(req,3*1024*1024)).toString());
+   return response(await applyPdfSignature(f.id,data,user,req));
+  }
+  if(method==='GET'&&operation==='docx-content'){
+   await rate(req,'docx-edit:'+user.id,60);
+   return response(await readDocxEditableContent(f.id,user));
+  }
+  if(method==='POST'&&operation==='docx-save'){
+   await rate(req,'docx-save:'+user.id,30);
+   const data=JSON.parse((await body(req,4*1024*1024)).toString());
+   return response(await saveDocxEditableContent(f.id,data,user,req));
+  }
   if(method==='GET'&&operation==='sheet'){
    if(f.extension!=='xlsx')fail('Pilih file Excel.',400);
    await rate(req,'sheet:'+user.id,120);

@@ -7,22 +7,16 @@
 }
 
 .header h1 {
-  font-size: clamp(24px, 2.5vw, 29px);
+  font-size: clamp(24px, 2.5vw, 28px);
   letter-spacing: -0.025em;
   color: var(--ink);
 }
 
-.header p {
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 13.5px;
-}
-
 .searchPanel {
-  padding: 20px 22px;
+  padding: 22px 24px;
   margin-bottom: 22px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
@@ -30,7 +24,7 @@
 .searchPanel label {
   display: block;
   margin-bottom: 8px;
-  font-weight: 660;
+  font-weight: 680;
   font-size: 13px;
   color: var(--ink);
 }
@@ -44,11 +38,11 @@
 .searchField input {
   flex: 1;
   min-width: 0;
-  padding: 9px 14px;
+  padding: 10px 15px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  min-height: 42px;
-  font-size: 13.5px;
+  border-radius: 10px;
+  min-height: 44px;
+  font-size: 14px;
 }
 
 .searchPanel p:not(:empty) {
@@ -58,13 +52,13 @@
 }
 
 .searchPanel ul {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .searchPanel li {
-  padding: 10px 0;
+  padding: 11px 0;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
@@ -73,22 +67,23 @@
   padding: 2px 0;
   background: none;
   border: 0;
-  color: var(--brand);
+  color: var(--pln-deep);
   text-align: left;
-  font-weight: 660;
-  font-size: 13.5px;
+  font-weight: 680;
+  font-size: 14px;
   overflow-wrap: anywhere;
   max-width: 100%;
 }
 
 .searchPanel li button:hover {
+  color: var(--pln-cyan);
   text-decoration: underline;
 }
 
 .searchPanel li small {
   display: block;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 3px;
 }
 
 .cards {
@@ -99,27 +94,28 @@
 .card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 16px;
+  gap: 18px;
   align-items: center;
   min-width: 0;
-  min-height: 78px;
-  padding: 16px 20px;
+  min-height: 82px;
+  padding: 18px 22px;
   border: 1px solid var(--line);
-  border-left: 4px solid var(--brand);
-  border-radius: 12px;
-  background: linear-gradient(95deg, #f5fbfd 0%, #ffffff 48%);
+  border-left: 5px solid var(--pln-deep);
+  border-radius: 15px;
+  background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
   box-shadow: var(--shadow-sm);
-  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease, transform 150ms ease;
 }
 
 .card:hover:enabled {
-  background: linear-gradient(95deg, #eaf6fa 0%, #ffffff 56%);
-  border-color: #7ab5c4;
-  border-left-color: var(--brand);
+  background: linear-gradient(95deg, #F3FAFD 0%, #FFFFFF 55%);
+  border-color: var(--pln-cyan);
+  border-left-color: var(--pln-cyan);
   box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
 }
 
 .card:disabled {
@@ -127,7 +123,7 @@
   color: var(--muted);
   background: var(--surface-subtle);
   border-color: var(--line);
-  border-left-color: var(--line-strong);
+  border-left-color: #CBD5E1;
   box-shadow: none;
   opacity: 0.85;
 }
@@ -135,36 +131,44 @@
 .cardIcon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  color: var(--brand);
+  color: var(--pln-deep);
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.card:hover:enabled .cardIcon {
+  background: var(--pln-deep);
+  border-color: var(--pln-deep);
+  color: #FFFFFF;
 }
 
 .card:disabled .cardIcon {
-  background: #edf1f4;
+  background: var(--surface-muted);
   border-color: var(--line);
-  color: #6b808c;
+  color: #94A3B8;
 }
 
 .cardTitle {
-  font-size: clamp(15.5px, 1.8vw, 18px);
-  font-weight: 700;
+  font-size: clamp(16px, 1.8vw, 18.5px);
+  font-weight: 720;
+  letter-spacing: -0.015em;
   line-height: 1.35;
 }
 
 .watermark {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
   background: var(--yellow-soft);
   border: 1px solid var(--warning-border);
   font-size: 10px;
-  letter-spacing: 0.05em;
-  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-weight: 740;
   color: var(--yellow-ink);
 }
 
@@ -174,8 +178,8 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--control-radius);
   background: var(--surface);
-  color: var(--brand);
-  font-weight: 600;
+  color: var(--pln-deep);
+  font-weight: 640;
   cursor: pointer;
 }
 
@@ -185,19 +189,19 @@
 
 .card:focus-visible,
 .refresh:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--pln-cyan);
   outline-offset: 2px;
 }
 
 @media (max-width: 480px) {
   .card {
-    gap: 10px;
-    padding: 12px 14px;
-    min-height: 68px;
+    gap: 12px;
+    padding: 14px 16px;
+    min-height: 70px;
   }
   .cardIcon {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
   }
   .watermark {
     font-size: 9px;
