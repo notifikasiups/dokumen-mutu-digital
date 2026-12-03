@@ -45,7 +45,7 @@ export function RevisionComparison({before,after,autoOpen=false}:{before:Snapsho
   return <div><strong>{label} · Versi {version.number}</strong><p>{version.title} · Revisi {version.revision}</p>{files.length>1?<label>File {label.toLowerCase()}<select value={selected?.id} onChange={e=>select(e.target.value)}>{files.map(f=><option key={f.id} value={f.id}>{f.name}</option>)}</select></label>:<small>{selected?.name||version.files.filter(f=>f.origin==='original').map(f=>f.name).join(', ')}</small>}</div>;
  }
  function value(text:string|null,id:string,location:string){
-  if(text===null)return '—';
+  if(text===null)return '-';
   if(current.extension==='pdf')return <a href={`/api/v2/files/${id}?preview=1#page=${location.split(' ')[1]}`} target="_blank" rel="noreferrer">Buka {location.toLowerCase()}</a>;
   return text;
  }

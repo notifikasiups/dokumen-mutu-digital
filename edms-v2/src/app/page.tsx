@@ -82,7 +82,7 @@ export default function Workspace(){
  const jobPanel=(job:Job)=><section className={s.panel}><div className={s.sectionHead}><div><h2>Hasil pemrosesan</h2><p>{job.kind==='convert'?'Konversi dokumen':'Impor dokumen'} · {job.id.slice(0,8)}</p></div><Badge tone={job.state==='failed'||job.state==='partial'?'yellow':'blue'}>{stateNames[job.state]||job.state}</Badge></div>{['queued','running'].includes(job.state)&&<p role="status">{job.state==='queued'?'Menunggu giliran worker…':'File sedang diperiksa dan disimpan…'}</p>}{job.error&&<p className={s.error}>{job.error}</p>}{job.items?.length?<div className={s.importItems}>{job.items.map(item=><div key={item.id} className={s.importItem}><div><strong>{item.originalPath}</strong><Badge tone={item.state==='skipped'?'blue':item.state==='failed'||item.state==='needs_review'?'yellow':'green'}>{stateNames[item.state]||item.state}</Badge></div>{item.state!=='skipped'&&item.error&&<p>{item.error}</p>}{item.documentId&&<button className={s.textButton} onClick={()=>navigate('detail',item.documentId)}>Buka dokumen</button>}{['failed','needs_review'].includes(item.state)&&canUpload&&['done','failed','partial'].includes(job.state)&&<button className={s.secondary} disabled={busy} onClick={()=>skipItem(job,item)}>Lewati dari impor</button>}{['failed','needs_review'].includes(item.state)&&item.stage!=='folder'&&canUpload&&['done','failed','partial'].includes(job.state)&&<details><summary>Perbaiki identitas / pasangkan format</summary><form className={s.form} onSubmit={e=>resolveItem(e,item)}><label>Kode baru (untuk dokumen berbeda)<input name="code"/></label><label>Judul baru<input name="title"/></label><label>Jenis dokumen<select name="kind" defaultValue={filenameIdentity(item.originalPath).kind||''}><option value="">Pilih jenis</option>{activeMasters('kind').map(v=><option key={v.id} value={v.value}>{v.label}</option>)}</select></label><label>Bidang<select name="department" defaultValue={editsAllDepartments(user)?'':user?.bidang||''}><option value="">Pilih bidang</option>{activeMasters('department').filter(v=>editsAllDepartments(user)||departmentsMatch(v.value,user?.bidang)).map(v=><option key={v.id} value={v.value}>{v.label}</option>)}</select></label><small>Bidang pilihan berlaku khusus file ini. Bidang folder dan file lain tetap mengikuti hasil pemeriksaan awal.</small><PairPicker disabled={busy}/><small>Pasangkan hanya jika identitas dan revisinya sama. Format asli yang sudah ada tidak ditimpa.</small><button className={s.primary} disabled={busy}>Simpan dan proses ulang</button></form></details>}</div>)}</div>:null}<div className={s.actions}>{job.kind==='import'&&<a className={s.secondary} href={'/api/v2/jobs/'+job.id+'/csv'}><IconDownload/>Log CSV</a>}{canUpload&&['failed','partial'].includes(job.state)&&<button className={s.secondary} disabled={busy} onClick={()=>retry(job)}><IconRefresh/>Coba ulang yang gagal</button>}</div></section>;
  const uploadForm=()=><form key={formEpoch} className={s.form} onSubmit={upload} onChange={e=>{if(revisionMode)revisionDirty.current=true;const values:Record<string,string>={};new FormData(e.currentTarget).forEach((v,k)=>{if(typeof v==='string')values[k]=v;});setDraft(values);}}><fieldset className={s.uploadFields} disabled={busy||(!revisionMode&&(masters.loading||!!masters.error))}><div className={s.dropzone}><IconDocuments size={30}/><h3>{revisionMode?'Pilih file revisi':'Pilih file dokumen atau ZIP'}</h3><p>PDF, Word (.docx), Excel (.xlsx){!revisionMode?' atau ZIP bersubfolder':''}. Maksimal 100 MB per dokumen, 500 MB per upload.</p>{!revisionMode&&<p>Setiap file disimpan sebagai dokumen baru, termasuk bila nama, kode, atau isinya sama. Untuk revisi, gunakan Update Dokumen.</p>}<input aria-label="Pilih file" type="file" accept={revisionMode?'.pdf,.docx,.xlsx':'.pdf,.docx,.xlsx,.zip'} multiple={!revisionMode} disabled={busy} onChange={e=>{setFiles(Array.from(e.target.files||[]));setUploadJobIds([]);}}/>{files.length>0&&<ul>{files.map((f,i)=>{const identified=filenameIdentity(f.name);return <li key={i}><strong>Nama yang diterima browser: {f.name}</strong> <span>{bytes(f.size)}</span>{!revisionMode&&!/\.zip$/i.test(f.name)&&<><small className={s.subline}>Kode otomatis: {identified.code||(identified.shortName?'Perlu diisi manual':'DOC-… (kode dibuat saat penyimpanan)')}</small><small className={s.subline}>Judul otomatis: {identified.title}</small>{identified.kind&&<small className={s.subline}>Jenis otomatis: {identified.kind}{identified.department?' · '+identified.department:' · bidang dipilih manual'}</small>}{identified.shortName&&<p className={s.callout}>Nama pendek Windows terdeteksi. Nama panjang tidak dapat dipulihkan dari alias ini. {files.length===1?'Pilih ulang file dengan nama lengkap atau isi kode dan judul di bawah.':'File ini akan berstatus Perlu Pemeriksaan sampai kode dan judul lengkap diisi.'}</p>}</>}</li>;})}</ul>}</div><div className={s.formGrid}>{!revisionMode&&<><label>Kode dokumen <small>Opsional; otomatis dari nama</small><input name="code" defaultValue={draft.code||''} placeholder={singleIdentity?.code||'Otomatis dari nama lengkap'} required={!!singleIdentity?.shortName} maxLength={160} disabled={files.length!==1||files[0]?.name.endsWith('.zip')}/></label><label>Judul <small>Opsional; otomatis dari nama</small><input name="title" defaultValue={draft.title||''} placeholder={singleIdentity?.shortName?'Isi judul lengkap':singleIdentity?.title||'Otomatis dari nama lengkap'} required={!!singleIdentity?.shortName} maxLength={500} disabled={files.length!==1||files[0]?.name.endsWith('.zip')}/></label><label>Jenis dokumen<select name="kind" value={singleIdentity?.kind||draft.kind||''} required={!singleIdentity?.kind&&files.length===1&&!files[0]?.name.toLowerCase().endsWith('.zip')} disabled={!!singleIdentity?.kind} onChange={e=>setDraft(v=>({...v,kind:e.target.value}))}><option value="" disabled>Pilih jenis dokumen</option>{activeMasters('kind').map(v=><option key={v.id} value={v.value}>{v.label}</option>)}</select></label><label>Bidang<select name="department" value={(draft.manualDepartment==='on'?null:singleIdentity?.department)|| (draft.department??(editsAllDepartments(user)?'':user?.bidang||''))} required={!singleIdentity?.department&&files.length===1&&!files[0]?.name.toLowerCase().endsWith('.zip')&&editsAllDepartments(user)} disabled={!!singleIdentity?.department&&draft.manualDepartment!=='on'||!editsAllDepartments(user)} onChange={e=>setDraft(v=>({...v,department:e.target.value}))}><option value="" disabled>Pilih bidang</option>{activeMasters('department').filter(v=>editsAllDepartments(user)||departmentsMatch(v.value,user?.bidang)).map(v=><option key={v.id} value={v.value}>{v.label}</option>)}</select>{!editsAllDepartments(user)&&<small>Bidang mengikuti lingkup akun Anda.</small>}</label>{files.length===1&&!/\.zip$/i.test(files[0].name)&&<label className={s.manualDepartment}><span><input type="checkbox" name="manualDepartment" checked={draft.manualDepartment==='on'} onChange={e=>setDraft(value=>({...value,manualDepartment:e.target.checked?'on':''}))}/>Gunakan bidang pilihan untuk file ini</span><small>Pilihan manual dapat berbeda dari kode atau folder. Hak akses akun tetap berlaku.</small></label>}{uploadScope?<label>Lokasi unggahan<input readOnly value={uploadScope.replace('/', ' / ')}/></label>:<label>Kategori / folder<select name="category" value={draft.category||''} onChange={e=>setDraft(v=>({...v,category:e.target.value}))}><option value="">Tanpa kategori</option>{activeMasters('category').map(v=><option key={v.id} value={v.value}>{v.label}</option>)}</select><small>Untuk file biasa, pilih folder tujuan. Untuk ZIP, aplikasi mempertahankan struktur arsip persis seperti yang diunggah.</small></label>}</>}<label>Nomor revisi resmi<input name="revision" required defaultValue={draft.revision??(singleIdentity?.recognized?singleIdentity.revision:(pairMode?doc?.versions?.[0]?.revision||'0':'0'))} maxLength={40}/></label></div><label>{revisionMode?'Ringkasan perubahan':'Keterangan upload'}<textarea name="summary" defaultValue={draft.summary||''} required={revisionMode} rows={3} maxLength={2000} placeholder={revisionMode?'Jelaskan bagian yang diubah…':'Opsional'}/></label>{revisionMode&&<p className={s.callout}>{pairMode?'Format pendamping harus berasal dari identitas dan revisi yang sama.':'Revisi baru langsung aktif setelah validasi. Versi sebelumnya tetap disimpan dalam histori.'}</p>}{progress&&<div role="status"><span>{progress.name} · {progress.percent}%</span><progress value={progress.percent} max={100}/></div>}<div className={s.actions}><button className={s.primary} disabled={busy||!files.length}><IconPlus/>{busy?'Mengunggah…':pairMode?'Tambah format':revisionMode?'Upload revisi':'Upload dan proses'}</button>{revisionMode&&<button type="button" className={s.secondary} disabled={busy} onClick={()=>leaveRevision()}>Kembali ke detail</button>}</div>{uploadJobIds.length>1&&<p>{uploadJobIds.length} pekerjaan dibuat. Semua hasil dapat dibuka di Upload & Impor.</p>}</fieldset></form>;
  if(boot)return <main className={s.boot} role="status">Memuat ruang dokumen…</main>;
- if(!user)return <main className={s.login}><section className={s.loginIntro}><Brand/><div className={s.loginBadge}>Sistem Manajemen Dokumen Mutu</div><h1>Dokumen yang tepat.<br/>Versi yang terjaga.</h1><p>Portal terpusat pengelolaan dokumen mutu, standar operasional, dan jejak revisi resmi PLN UP Sertifikasi.</p><div className={s.loginPillars}><div><strong>File Asli Utuh</strong><span>PDF, Word, Excel tersimpan berintegritas SHA-256</span></div><div><strong>Revisi Terkendali</strong><span>Riwayat versi &amp; pembaruan langsung tercatat</span></div><div><strong>Review Tahunan</strong><span>Pemantauan berkala dan jejak audit lengkap</span></div></div></section><section className={s.loginForm}><h2>Selamat datang kembali</h2><p>Masuk menggunakan akun internal Anda.</p>{error&&<div role="alert" className={s.error}>{error}</div>}<form className={s.form} onSubmit={login}><label>Username<input name="username" autoComplete="username" required maxLength={60} placeholder="Masukkan username akun"/></label><label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={200} placeholder="Masukkan password"/></label><button className={s.primary} disabled={busy}>{busy?'Memeriksa akun…':'Masuk ke ruang dokumen'}</button></form><small>Akses terbatas untuk pengguna internal PLN UP Sertifikasi yang berwenang.</small></section></main>;
+ if(!user)return <main className={s.login}><section className={s.loginIntro}><div className={s.loginMasthead}><Brand/></div><div className={s.loginCopy}><p className={s.loginUnit}>PT PLN (Persero) · Unit Pelaksana Sertifikasi</p><h1>Pengendalian dokumen mutu dalam satu register resmi.</h1><p className={s.loginDesc}>Pusat penyimpanan informasi terdokumentasi, penelusuran nomor mutu, riwayat revisi, dan evaluasi tahunan antarbidang.</p></div><div className={s.loginSpecs}><div><strong>Berkas Asli Utuh</strong><span>PDF, Word, dan Excel tervalidasi SHA-256</span></div><div><strong>Revisi Terkendali</strong><span>Perbandingan perubahan versi otomatis</span></div><div><strong>Evaluasi Tahunan</strong><span>Pencatatan status review dan audit</span></div></div></section><section className={s.loginForm}><h2>Selamat datang kembali</h2><p>Masuk menggunakan akun internal Anda.</p>{error&&<div role="alert" className={s.error}>{error}</div>}<form className={s.form} onSubmit={login}><label>Username<input name="username" autoComplete="username" required maxLength={60} placeholder="Masukkan username akun"/></label><label>Password<input name="password" type="password" autoComplete="current-password" required maxLength={200} placeholder="Masukkan password"/></label><button className={s.primary} disabled={busy}>{busy?'Memeriksa akun…':'Masuk ke ruang dokumen'}</button></form><small>Akses terbatas untuk pengguna internal PLN UP Sertifikasi yang berwenang.</small></section></main>;
  return <div className={s.shell}><aside className={s.sidebar} data-expanded={mobileMenu}><Brand/><button type="button" className={s.mobileMenu} aria-expanded={mobileMenu} aria-controls="workspace-navigation" onClick={()=>setMobileMenu(!mobileMenu)}>{mobileMenu?'Tutup menu':'Menu'}</button><div className={s.productName}>EDMS Dokumen Mutu<span>PLN UP Sertifikasi</span></div><nav id="workspace-navigation" aria-label="Navigasi utama"><div className={s.navSectionLabel}>Menu Utama</div><button aria-current={view==='dashboard'?'page':undefined} className={view==='dashboard'?s.navActive:''} onClick={()=>navigate('dashboard')}><IconDashboard/>Dashboard</button><div className={s.navGroup}><div className={s.navMasterHeader}><button aria-current={view==='masterDashboard'?'page':undefined} className={view==='masterDashboard'?s.navActive:s.navMasterLink} onClick={()=>navigate('masterDashboard')}><IconDocuments/>Master Dokumen</button><button type="button" className={s.navMasterToggle} aria-expanded={navMasterOpen} aria-controls="master-documents-menu" aria-label="Tampilkan kategori Master Dokumen" onClick={()=>setNavMasterOpen(value=>!value)}><svg className={s.navChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="m6 9 6 6 6-6"/></svg></button></div>{navMasterOpen&&<div id="master-documents-menu" className={s.navChildren}>{[['Sertifikasi','Sertifikasi',false],['Asesmen','Asesmen',true],['Konsultasi Sistem Manajemen','Konsultasi Sistem Manajemen',true]].map(([category,label,comingSoon]:any)=><button type="button" key={category} disabled={comingSoon} aria-current={masterCategory===category&&(view==='documents'||view==='detail')?'page':undefined} className={masterCategory===category&&(view==='documents'||view==='detail')?s.navActive:comingSoon?s.navDisabled:''} onClick={()=>{if(!comingSoon)navigate('documents',undefined,category);}}><IconFolder/>{label}{comingSoon&&<span className={s.navSoon}>Segera hadir</span>}</button>)}</div>}</div><button aria-current={view==='map'?'page':undefined} className={view==='map'?s.navActive:''} onClick={()=>navigate('map')}><IconPeta/>Peta Dokumen</button><div className={s.navSectionLabel}>Regulasi &amp; Operasional</div>
  {policyMenus.map(menu=><div key={menu} className={s.navGroup}>
   <button type="button" className={s.navGroupToggle} aria-expanded={openPolicy===menu} aria-controls={'nav-'+menu} onClick={()=>setOpenPolicy(openPolicy===menu?'':menu)}><IconDocuments/>{menu}<svg className={s.navChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -91,7 +91,7 @@ export default function Workspace(){
    return <button key={category} aria-current={active?'page':undefined} className={active?s.navActive:''} onClick={()=>navigate('documents',undefined,category)}><IconFolder/>{section}</button>;
   })}</div>
  </div>)}<div className={s.navGroup}><button className={s.navGroupToggle} aria-expanded={navManageOpen} aria-controls="manage-documents-menu" onClick={()=>setNavManageOpen(value=>!value)}><IconFolder/>Kelola Dokumen<svg className={s.navChevron} aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"><path d="m6 9 6 6 6-6"/></svg></button>{navManageOpen&&<div id="manage-documents-menu" className={s.navChildren}>{[...(canUpload?[['upload','Upload & Impor',IconPlus]]:[]),['management','Kelola Dokumen',IconDocuments],...(canUpload?[['duplicates','Deteksi Duplikat',IconSearch]]:[])].map(([key,label,Icon]:any)=><button key={key} aria-current={view===key?'page':undefined} className={view===key?s.navActive:''} onClick={()=>navigate(key)}><Icon/>{label}</button>)}</div>}</div>{[...(canUpload?[['forms','Form',IconTemplate]]:[]),...(user.role==='Super user'?[['masters','Kelola Master',IconBuilding],['users','Kelola Pengguna',IconUser]]:[]),['audit','Histori Aktivitas',IconClock]].map(([key,label,Icon]:any)=><button key={key} aria-current={view===key?'page':undefined} className={view===key?s.navActive:''} onClick={()=>navigate(key)}><Icon/>{label}</button>)}</nav><div className={s.sidebarBottom}><div className={s.avatar}><IconUser size={16}/></div><div><strong>{user.fullName}</strong><span>{user.role}{user.bidang?' · '+user.bidang:''}</span></div><button title="Keluar" aria-label="Keluar" onClick={logout}><IconLogout/></button></div></aside><div className={s.workspace}><header className={s.topbar}><span className={s.topPath}><span className={s.topOrgBadge}>PT PLN (Persero) · UP Sertifikasi</span><span className={s.topSep}>/</span><strong>{view==='detail'?'Detail Dokumen':({dashboard:'Dashboard',masterDashboard:'Master Dokumen',documents:masterCategory?masterCategory.replace('/', ' / '):'Register Dokumen',map:'Peta Dokumen',upload:'Upload & Impor',audit:'Histori Aktivitas',management:'Kelola Dokumen',duplicates:'Deteksi Duplikat',users:'Kelola Pengguna',masters:'Kelola Master',forms:'Form'} as Record<string,string>)[view]}</strong></span><div className={s.topRight}><button type="button" className={s.topQuickSearch} onClick={()=>navigate('masterDashboard')}><IconSearch size={15}/>Cari nomor mutu atau judul…<kbd>Cari</kbd></button></div></header><main className={s.main} data-view={view}>
- {progress&&<section className={s.uploadStatus} aria-label="Upload berjalan"><p role="status"><strong>Mengunggah {progress.name}</strong> · {progress.percent}% — Anda dapat berpindah menu. Jangan tutup tab sampai selesai.</p><progress aria-label="Progres upload" value={progress.percent} max={100}/><button type="button" className={s.secondary} disabled={cancelRequested} onClick={()=>{cancelUpload.current=true;setCancelRequested(true);}}>{cancelRequested?'Membatalkan setelah bagian berjalan selesai…':'Batalkan upload berjalan'}</button></section>}
+ {progress&&<section className={s.uploadStatus} aria-label="Upload berjalan"><p role="status"><strong>Mengunggah {progress.name}</strong> · {progress.percent}% · Anda dapat berpindah menu. Jangan tutup tab sampai selesai.</p><progress aria-label="Progres upload" value={progress.percent} max={100}/><button type="button" className={s.secondary} disabled={cancelRequested} onClick={()=>{cancelUpload.current=true;setCancelRequested(true);}}>{cancelRequested?'Membatalkan setelah bagian berjalan selesai…':'Batalkan upload berjalan'}</button></section>}
  {!progress&&uploadJobIds.length>0&&<section className={s.uploadStatus}><p role="status">{uploadJobIds.length} file telah dikirim untuk diproses. Periksa hasil validasi per pekerjaan.</p><button className={s.secondary} onClick={()=>navigate('upload')}>Lihat hasil upload</button><button className={s.textButton} onClick={()=>setUploadJobIds([])}>Tutup status upload</button></section>}
  {error&&<div role="alert" className={s.error}><IconAlertCircle/>{error}<button onClick={()=>setError('')} aria-label="Tutup pesan">Tutup</button></div>}{notice&&<div role="status" className={s.notice}><IconCheckCircle/>{notice}<button onClick={()=>setNotice('')}>Tutup</button></div>}
  {view==='masterDashboard'&&<MasterDocumentsDashboard onOpen={id=>navigate('detail',id,'Sertifikasi')} onSelect={category=>navigate('documents',undefined,category)}/> }
@@ -104,61 +104,84 @@ export default function Workspace(){
   const dueDocs=Number(stats?.reviewDue||0);
   const currentDocs=Math.max(0,Number(stats?.reviewCurrent??(totalDocs-dueDocs)));
   const compliancePct=totalDocs>0?Math.round((currentDocs/totalDocs)*100):100;
-  const ringCircumference=2*Math.PI*54;
+  const ringCircumference=2*Math.PI*50;
   const currentDash=(compliancePct/100)*ringCircumference;
-  const kindColors=['#035B71','#00A2B9','#0EA5E9','#F59E0B','#6366F1','#10B981'];
+  const kindColors=['#0F3D4C','#007A90','#3B8296','#64748B','#94A3B8'];
   const kindsList:{label:string;total:number}[]=Array.isArray(stats?.byKind)&&stats.byKind.length?stats.byKind:[];
   const pillarCounts=new Map<string,number>((stats?.byPillar||[]).map((p:any)=>[String(p.code),Number(p.total)]));
   return <>
-   <section className={s.execHeader} aria-label="Ringkasan Eksekutif">
-    <div className={s.execGreeting}>
-     <span className={s.execKicker}>PT PLN (Persero) · Unit Pelaksana Sertifikasi</span>
+   <header className={s.workspaceHeader}>
+    <div className={s.workspaceTitle}>
      <h1>Dashboard</h1>
-     <p>Selamat bertugas, <strong>{user.fullName}</strong>. Pantau kelengkapan informasi terdokumentasi, distribusi standar mutu antarbidang, serta jadwal evaluasi berkala dalam satu pusat kendali.</p>
-     <div className={s.execHeroActions}>
-      {canUpload&&<button type="button" className={s.execPrimaryBtn} onClick={()=>navigate('upload')}><IconPlus size={16}/>Upload dokumen</button>}
-      <button type="button" className={s.execSecondaryBtn} onClick={()=>navigate('map')}><IconPeta size={16}/>Peta Dokumen</button>
-      <button type="button" className={s.execSecondaryBtn} onClick={()=>navigate('masterDashboard')}><IconSearch size={16}/>Pencarian Master</button>
-     </div>
+     <p>Ringkasan pengendalian dokumen mutu aktif dan jadwal evaluasi tahunan untuk <strong>{user.fullName}</strong>.</p>
     </div>
-    <button type="button" className={s.serviceLaunch} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
-     <div className={s.serviceLaunchTop}>
-      <div className={s.serviceLaunchIcon}><IconDocuments size={22}/></div>
-      <span className={s.serviceLaunchTag}>Register Utama</span>
-     </div>
-     <div>
-      <h2 id="home-service">Dokumen Mutu Sertifikasi</h2>
-      <p>Akses langsung Pedoman Mutu (0. MM), Prosedur BMK, BMA, BST, Instruksi Kerja, Formulir, dan Lampiran.</p>
-     </div>
-     <div className={s.serviceLaunchFoot}>
-      <span>{totalDocs?`${totalDocs} dokumen terdaftar`:'Telusuri direktori register'}</span>
-      <span aria-hidden="true">Buka Register →</span>
-     </div>
-    </button>
-   </section>
+    <div className={s.workspaceActions}>
+     <button type="button" className={s.secondary} onClick={()=>navigate('masterDashboard')}><IconSearch size={15}/>Pencarian Master</button>
+     <button type="button" className={s.secondary} onClick={()=>navigate('map')}><IconPeta size={15}/>Peta Dokumen</button>
+     {canUpload&&<button type="button" className={s.primary} onClick={()=>navigate('upload')}><IconPlus size={15}/>Upload dokumen</button>}
+    </div>
+   </header>
 
    <section className={s.summaryStrip} aria-label="Ikhtisar dokumen">
-    {[
-     ['Dokumen Aktif',stats?.documents,'cyan',IconDocuments,stats?.files?`${stats.files} berkas tersimpan (${bytes(Number(stats.bytes||0))})`:' Seluruh berkas tervalidasi SHA-256'],
-     ['Perlu Direview',stats?.reviewDue,dueDocs>0?'warn':'ok',IconAlertCircle,dueDocs>0?'Menunggu pemeriksaan berkala':'Seluruh dokumen telah direview'],
-     ['Revisi Tercatat',stats?.revisions,'ok',IconCheckCircle,'Riwayat pembaruan versi terkendali'],
-     ['Bidang Aktif',stats?.departments,'',IconBuilding,'Cakupan unit organisasi terdaftar']
-    ].map(([label,value,tone,Icon,foot]:any)=>(
-     <div key={label} className={s.kpiCard} data-tone={tone||undefined}>
-      <div className={s.kpiHead}>
-       <span className={s.kpiLabel}>{label}</span>
-       <div className={`${s.kpiBadge} ${tone==='warn'?s.kpiBadgeWarn:tone==='ok'?s.kpiBadgeOk:''}`}><Icon size={18}/></div>
-      </div>
-      <strong className={s.kpiValue}>{value??'—'}</strong>
-      <div className={s.kpiFoot}><span>{foot}</span></div>
+    <div className={s.kpiCard}>
+     <span className={s.kpiLabel}>Dokumen Aktif</span>
+     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.documents??'-'}</strong></div>
+     <span className={s.kpiFoot}>{stats?.files?`${stats.files} berkas tersimpan (${bytes(Number(stats.bytes||0))})`:'Berkas tervalidasi SHA-256'}</span>
+    </div>
+    <div className={s.kpiCard}>
+     <span className={s.kpiLabel}>Perlu Direview</span>
+     <div className={s.kpiValueRow}>
+      <strong className={s.kpiValue}>{stats?.reviewDue??'-'}</strong>
+      {stats?.reviewDue!==undefined&&<span className={dueDocs>0?s.kpiStatusWarn:s.kpiStatusOk}>{dueDocs>0?'Perlu tindakan':'Terkendali'}</span>}
      </div>
-    ))}
+     <span className={s.kpiFoot}>{dueDocs>0?'Menunggu pemeriksaan berkala':'Seluruh dokumen telah direview'}</span>
+    </div>
+    <div className={s.kpiCard}>
+     <span className={s.kpiLabel}>Revisi Tercatat</span>
+     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.revisions??'-'}</strong></div>
+     <span className={s.kpiFoot}>Riwayat penerbitan versi aktif</span>
+    </div>
+    <div className={s.kpiCard}>
+     <span className={s.kpiLabel}>Bidang Terdaftar</span>
+     <div className={s.kpiValueRow}><strong className={s.kpiValue}>{stats?.departments??'-'}</strong></div>
+     <span className={s.kpiFoot}>Cakupan unit kerja pemilik dokumen</span>
+    </div>
+   </section>
+
+   <section className={s.directoryPanel} aria-labelledby="home-service">
+    <div className={s.directoryHead}>
+     <div>
+      <h2 id="home-service">Register Dokumen Mutu Sertifikasi</h2>
+      <p>Kelompok utama sistem manajemen mutu berdasarkan struktur folder sumber.</p>
+     </div>
+     <button type="button" className={s.secondary} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka Register Sertifikasi</button>
+    </div>
+    <div className={s.pillarTable}>
+     {[
+      ['0. MM','MM','Pedoman Sistem Manajemen Mutu','Manual Mutu dan Lampiran 1 sampai 12'],
+      ['1. BMK','BMK','Pengendalian Mutu, Kinerja & Umum','Prosedur dan Formulir bidang BMK'],
+      ['2. BMA','BMA','Pengembangan Materi','Prosedur dan Formulir bidang BMA'],
+      ['3. BST','BST','Sertifikasi Person dan Umum','Prosedur, Instruksi Kerja, dan Formulir BST']
+     ].map(([badge,key,title,desc])=>{
+      const n=pillarCounts.get(key);
+      return <button type="button" key={badge} className={s.pillarRow} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
+       <div className={s.pillarLeft}>
+        <span className={s.pillarCode}>{badge}</span>
+        <div className={s.pillarInfo}>
+         <strong>{title}</strong>
+         <span>{desc}</span>
+        </div>
+       </div>
+       {n!==undefined&&<span className={s.pillarCount}>{n} dokumen</span>}
+      </button>;
+     })}
+    </div>
    </section>
 
    <div className={s.analyticsGrid}>
     <section className={s.panel} aria-label="Komposisi jenis dokumen">
      <div className={s.sectionHead}>
-      <div><h2>Komposisi Jenis Dokumen</h2><p>Proporsi dokumen aktif berdasarkan hierarki tata kelola mutu.</p></div>
+      <div><h2>Komposisi Jenis Dokumen</h2><p>Proporsi dokumen aktif menurut hierarki dokumen mutu.</p></div>
       <Badge>{totalDocs||'0'} total</Badge>
      </div>
      {kindsList.length>0&&totalDocs>0?(
@@ -180,19 +203,19 @@ export default function Workspace(){
         })}
        </div>
       </>
-     ):<p className={s.muted}>Grafik komposisi akan otomatis terisi saat dokumen tersedia di register.</p>}
+     ):<p className={s.muted}>Komposisi akan terisi setelah dokumen tersedia di register.</p>}
     </section>
 
     <section className={s.panel} aria-label="Status kepatuhan review tahunan">
      <div className={s.sectionHead}>
-      <div><h2>Status Review Tahunan</h2><p>Rasio dokumen yang telah diperiksa terhadap antrean jatuh tempo.</p></div>
+      <div><h2>Status Review Tahunan</h2><p>Rasio dokumen yang sudah diperiksa terhadap antrean review.</p></div>
      </div>
      <div className={s.donutLayout}>
       <div className={s.donutWrap}>
-       <svg width="144" height="144" viewBox="0 0 144 144" aria-hidden="true">
-        <circle cx="72" cy="72" r="54" fill="none" stroke="#F1F5F9" strokeWidth="14"/>
-        {totalDocs>0&&dueDocs>0&&<circle cx="72" cy="72" r="54" fill="none" stroke="#F59E0B" strokeWidth="14" strokeDasharray={`${ringCircumference} ${ringCircumference}`} transform="rotate(-90 72 72)"/>}
-        <circle cx="72" cy="72" r="54" fill="none" stroke="#00A2B9" strokeWidth="14" strokeLinecap="round" strokeDasharray={`${currentDash} ${ringCircumference}`} transform="rotate(-90 72 72)"/>
+       <svg width="136" height="136" viewBox="0 0 136 136" aria-hidden="true">
+        <circle cx="68" cy="68" r="50" fill="none" stroke="#E2E8F0" strokeWidth="12"/>
+        {totalDocs>0&&dueDocs>0&&<circle cx="68" cy="68" r="50" fill="none" stroke="#D97706" strokeWidth="12" strokeDasharray={`${ringCircumference} ${ringCircumference}`} transform="rotate(-90 68 68)"/>}
+        <circle cx="68" cy="68" r="50" fill="none" stroke="#0F3D4C" strokeWidth="12" strokeDasharray={`${currentDash} ${ringCircumference}`} transform="rotate(-90 68 68)"/>
        </svg>
        <div className={s.donutCenter}>
         <strong>{compliancePct}%</strong>
@@ -201,55 +224,36 @@ export default function Workspace(){
       </div>
       <div className={s.donutLegend}>
        <div className={s.donutLegendItem}>
-        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#00A2B9'}}/>Sudah direview</span>
+        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#0F3D4C'}}/>Sudah direview</span>
         <strong>{currentDocs}</strong>
        </div>
        <div className={s.donutLegendItem}>
-        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#F59E0B'}}/>Perlu direview</span>
+        <span className={s.donutLegendLabel}><span className={s.distDot} style={{background:'#D97706'}}/>Perlu direview</span>
         <strong>{dueDocs}</strong>
        </div>
-       <button type="button" className={s.secondary} style={{width:'100%',marginTop:2}} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka daftar review →</button>
+       <button type="button" className={s.secondary} style={{width:'100%',marginTop:2}} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>Buka daftar review</button>
       </div>
      </div>
     </section>
    </div>
 
-   <section className={s.pillarStrip} aria-label="Pilar Dokumen Sertifikasi">
-    {[
-     ['0. MM','MM','Pedoman Sistem Manajemen Mutu','Manual Mutu & Lampiran'],
-     ['1. BMK','BMK','Pengendalian Mutu, Kinerja & Umum','Prosedur & Formulir BMK'],
-     ['2. BMA','BMA','Pengembangan Materi','Prosedur & Formulir BMA'],
-     ['3. BST','BST','Sertifikasi Person dan Umum','Prosedur, IK & Formulir BST']
-    ].map(([badge,key,title,desc])=>{
-     const n=pillarCounts.get(key);
-     return <button type="button" key={badge} className={s.pillarCard} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
-      <div className={s.pillarTop}>
-       <span className={s.pillarCode}>{badge}</span>
-       {n!==undefined&&<span className={s.pillarCount}>{n} dokumen</span>}
-      </div>
-      <strong>{title}</strong>
-      <span className={s.pillarSub}><span>{desc}</span><span aria-hidden="true">→</span></span>
-     </button>;
-    })}
-   </section>
-
    <div className={s.dashboardColumns}>
     <section className={s.panel}>
      <div className={s.sectionHead}>
       <div><h2>Dokumen terbaru</h2><p>Pembaruan terakhir pada register dokumen aktif.</p></div>
-      <button className={s.textButton} onClick={()=>navigate('documents',undefined,'')}>Lihat semua <span aria-hidden="true">→</span></button>
+      <button className={s.textButton} onClick={()=>navigate('documents',undefined,'')}>Lihat semua</button>
      </div>
-     {viewState||(stats?.recent?.length?<div className={s.recentList}>{stats.recent.map((d:any)=><button className={s.recentRow} key={d.id} onClick={()=>navigate('detail',d.id)}><div className={s.fileIcon}><IconFileText/></div><div><strong>{documentDisplayTitle(d.title)}</strong><span>{d.formats&&<span className={s.docFormatPill}>{String(d.formats).split(',')[0]}</span>}{d.code} · {d.department}</span></div><Badge>Versi {d.activeVersion}</Badge></button>)}</div>:<div className={s.empty}><IconDocuments size={38}/><h3>Register siap diisi</h3><p>Belum ada dokumen. Upload file atau ZIP untuk mulai menyusun daftar dokumen.</p>{canUpload&&<button className={s.secondary} onClick={()=>navigate('upload')}>Upload pertama</button>}</div>)}
+     {viewState||(stats?.recent?.length?<div className={s.recentList}>{stats.recent.map((d:any)=><button className={s.recentRow} key={d.id} onClick={()=>navigate('detail',d.id)}><div className={s.fileIcon}><IconFileText size={16}/></div><div><strong>{documentDisplayTitle(d.title)}</strong><span>{d.formats&&<span className={s.docFormatPill}>{String(d.formats).split(',')[0]}</span>}{d.code} · {d.department}</span></div><Badge>Versi {d.activeVersion}</Badge></button>)}</div>:<div className={s.empty}><IconDocuments size={34}/><h3>Register siap diisi</h3><p>Belum ada dokumen. Upload file atau ZIP untuk mulai menyusun daftar dokumen.</p>{canUpload&&<button className={s.secondary} onClick={()=>navigate('upload')}>Upload pertama</button>}</div>)}
     </section>
 
     <section className={s.panel}>
      <div className={s.sectionHead}>
-      <div><h2>Pintasan Tata Kelola</h2><p>Akses cepat modul pemetaan, regulasi, dan jejak audit.</p></div>
+      <div><h2>Akses Tata Kelola</h2><p>Modul relasi dokumen, regulasi internal, dan log audit.</p></div>
      </div>
      <div className={s.attentionCard}>
-      <div className={s.attentionItem}><div><strong>Peta Hubungan Dokumen</strong><p>Visualisasi pohon relasi Level 1–5 dari Pedoman Mutu hingga Formulir.</p></div><button className={s.secondary} onClick={()=>navigate('map')}>Buka Peta</button></div>
-      <div className={s.attentionItem}><div><strong>Ketetapan &amp; Peraturan</strong><p>Direktori dokumen regulasi Lembaga dan Internal perusahaan.</p></div><button className={s.secondary} onClick={()=>navigate('documents',undefined,'Peraturan/Internal')}>Telusuri</button></div>
-      <div className={s.attentionItem}><div><strong>Histori Aktivitas &amp; Audit</strong><p>Log transparan untuk unggahan, revisi, konversi, dan unduhan.</p></div><button className={s.secondary} onClick={()=>navigate('audit')}>Riwayat</button></div>
+      <div className={s.attentionItem}><div><strong>Peta Hubungan Dokumen</strong><p>Hierarki Level 1 sampai 5 dari Pedoman Mutu hingga Formulir.</p></div><button className={s.secondary} onClick={()=>navigate('map')}>Buka Peta</button></div>
+      <div className={s.attentionItem}><div><strong>Ketetapan &amp; Peraturan</strong><p>Direktori regulasi Lembaga dan ketetapan Internal.</p></div><button className={s.secondary} onClick={()=>navigate('documents',undefined,'Peraturan/Internal')}>Telusuri</button></div>
+      <div className={s.attentionItem}><div><strong>Histori Aktivitas</strong><p>Catatan unggahan, revisi, konversi, dan unduhan pengguna.</p></div><button className={s.secondary} onClick={()=>navigate('audit')}>Riwayat</button></div>
      </div>
     </section>
    </div>
@@ -264,7 +268,7 @@ export default function Workspace(){
       if(!result.results?.[0]?.ok)throw new Error(result.results?.[0]?.error||'Gagal menyimpan tanggal pengesahan.');
       setNotice('Tanggal pengesahan tersimpan.');await loadDoc(doc.id);
      }catch(e:any){setError(e.message);}finally{setBusy(false);}
-    }}><label>Ubah tanggal pengesahan<input type="date" name="approvalDate" defaultValue={doc.documentDate?.slice(0,10)||''}/></label><button className={s.secondary} disabled={busy}>Simpan tanggal pengesahan</button></form>}<p className={s.muted}>Pasangkan format melalui pencarian kode atau judul pada hasil impor.</p></aside></div><section className={s.panel}><h2>Histori revisi</h2>{doc.versions?.map((v,index,versions)=><details key={v.id} className={s.version} open={v.number===doc.activeVersion}><summary>Versi {v.number} · Revisi {v.revision} <span>{date(v.createdAt)}</span></summary><p>{v.summary}</p><small>{v.actorName}</small>{versions[index+1]&&<RevisionComparison before={versions[index+1]} after={v} autoOpen={v.number===doc.activeVersion}/>} {doc.canEdit&&doc.status==='Aktif'&&v.number!==doc.activeVersion&&<RestoreVersion doc={doc} version={v.number} refresh={()=>loadDoc(doc.id)}/>}<div className={s.actions}>{v.files.map(f=><button key={f.id} className={s.secondary} onClick={()=>download(f)}><IconDownload/>{f.extension.toUpperCase()}{f.origin==='converted'?' (konversi)':''}</button>)}</div></details>)}</section></>:<div>{detail.error?<div role="alert" className={s.error}>{detail.error}<button onClick={detail.reload}>Coba lagi detail</button></div>:docId?<p role="status">Memuat detail dokumen…</p>:<p role="alert">Pilih dokumen dari daftar untuk membuka detail.</p>}</div>}</>}
+    }}><label>Ubah tanggal pengesahan<input type="date" name="approvalDate" defaultValue={doc.documentDate?.slice(0,10)||''}/></label><button className={s.secondary} disabled={busy}>Simpan tanggal pengesahan</button></form>}<p className={s.muted}>Pasangkan format melalui pencarian kode atau judul pada hasil impor.</p></aside></div><section className={s.panel}><h2>Histori revisi</h2>{doc.versions?.map((v,index,versions)=><details key={v.id} className={s.version} open={v.number===doc.activeVersion}><summary>Versi {v.number} · Revisi {v.revision} <span>{date(v.createdAt)}</span></summary><p>{v.summary}</p><small>{v.actorName}</small>{versions[index+1]&&<RevisionComparison before={versions[index+1]} after={v}/>} {doc.canEdit&&doc.status==='Aktif'&&v.number!==doc.activeVersion&&<RestoreVersion doc={doc} version={v.number} refresh={()=>loadDoc(doc.id)}/>}<div className={s.actions}>{v.files.map(f=><button key={f.id} className={s.secondary} onClick={()=>download(f)}><IconDownload/>{f.extension.toUpperCase()}{f.origin==='converted'?' (konversi)':''}</button>)}</div></details>)}</section></>:<div>{detail.error?<div role="alert" className={s.error}>{detail.error}<button onClick={detail.reload}>Coba lagi detail</button></div>:docId?<p role="status">Memuat detail dokumen…</p>:<p role="alert">Pilih dokumen dari daftar untuk membuka detail.</p>}</div>}</>}
  {view==='detail'&&doc&&<DocumentTools key={doc.id} doc={doc} user={user} refresh={()=>loadDoc(doc.id)}/>}
  {view==='audit'&&<><div className={s.pageHead}><div><h1>Histori aktivitas</h1><p>{user.role==='Super user'?'Jejak perubahan dan akses seluruh pengguna.':'Jejak aktivitas akun Anda.'}</p></div></div><section className={s.panel}>{viewState|| (events.length?<div className={s.tableScroll} data-record-region><table><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aktivitas</th><th>Rincian</th></tr></thead><tbody>{events.map(e=><tr key={e.id}><td data-label="Waktu" className={s.nowrap}>{date(e.createdAt)}</td><td data-label="Pengguna">{e.actorName}</td><td data-label="Aktivitas">{e.action.replaceAll('_',' ')}</td><td data-label="Rincian"><details><summary>Lihat rincian</summary><pre>{JSON.stringify(typeof e.context==='string'?JSON.parse(e.context):e.context,null,2)}</pre></details>{e.documentId&&<button className={s.textButton} onClick={()=>navigate('detail',e.documentId)}>Buka dokumen</button>}</td></tr>)}</tbody></table></div>:<div className={s.empty}><IconClock size={35}/><h3>Belum ada aktivitas</h3></div>)}<div className={s.pagination}><span>Halaman {auditPage} · {auditTotal} aktivitas</span><button className={s.secondary} disabled={resource.loading||!!resource.error||auditPage<=1} onClick={()=>setAuditPage(p=>p-1)}>Sebelumnya</button><button className={s.secondary} disabled={resource.loading||!!resource.error||auditPage*30>=auditTotal} onClick={()=>setAuditPage(p=>p+1)}>Berikutnya</button></div></section></>}
  </main><footer className={s.footer}><span>PT PLN (Persero) Unit Pelaksana Sertifikasi</span><span>Electronic Document Management System</span></footer></div><dialog ref={dialog} className={s.dialog} aria-labelledby="conversion-warning-title" aria-describedby="conversion-warning-text" onCancel={()=>setConverted(null)} onClose={()=>setConverted(null)}><div className={s.dialogIcon}><IconAlertCircle size={27}/></div><h2 id="conversion-warning-title">Periksa dokumen hasil konversi</h2><p id="conversion-warning-text">{warning}</p>{converted?.note&&<p className={s.callout}>{converted.note}</p>}<div className={s.actions}><button className={s.secondary} autoFocus onClick={()=>setConverted(null)}>Batal</button><button className={s.primary} disabled={busy} onClick={confirmDownload}>Lanjutkan Download</button></div></dialog></div>;

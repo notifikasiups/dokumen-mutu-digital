@@ -18,7 +18,7 @@ async function request(path:string,options:RequestInit={}){
  const data=await result.json();if(!result.ok)throw new Error(data.error||'Permintaan gagal');return data;
 }
 const json=(method:string,data:unknown)=>({method,body:JSON.stringify(data)});
-const displayDate=(value:string|null|undefined)=>{if(!value)return '—';const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(value);if(!match)return '—';const calendarDate=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));return new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(calendarDate);};
+const displayDate=(value:string|null|undefined)=>{if(!value)return 'Belum tercatat';const match=/^(\d{4})-(\d{2})-(\d{2})/.exec(value);if(!match)return 'Belum tercatat';const calendarDate=new Date(Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3])));return new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(calendarDate);};
 const documentDateStatus=(value:string)=>value==='verified'?'Dikonfirmasi admin':value==='extracted'?'Terbaca dari file':value==='missing'?'Belum tercatat':'Perlu verifikasi';
 function OptionsIcon(){
  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
@@ -175,7 +175,7 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
      const resolvedAttachment=attachment||fallbackLampiran;
      const title=resolvedAttachment?.title||documentDisplayTitle(doc.title);
      const qualityNumber=resolvedAttachment?'Lampiran '+resolvedAttachment.number:isGeneratedCode(doc.code)?'Belum tercatat':doc.code;
-     const formattedApproval=doc.documentDate?displayDate(doc.documentDate):'—';
+     const formattedApproval=doc.documentDate?displayDate(doc.documentDate):'Belum tercatat';
      const formatBadges=(doc.formats||'').split(',').filter(Boolean).map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat';
      const meta=<div className={s.recordMeta}><span>Nomor mutu · {qualityNumber}</span><span className={w.srOnly}>Revisi · {doc.revision??'Belum tercatat'}</span><span className={w.srOnly}>Tanggal pengesahan · {doc.documentDate?displayDate(doc.documentDate):'Belum tercatat'}</span></div>;
      return <li key={doc.id} className={s.record}>
@@ -237,7 +237,7 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
   <dialog ref={documentDialog} className={s.dialog} aria-labelledby="document-dialog-title" onCancel={e=>{if(busy)e.preventDefault();else setManagedDocument(null);}} onClose={()=>setManagedDocument(null)}>
    {managedDocument&&<div key={managedDocument.id}><div className={s.dialogHead}><div><h2 id="document-dialog-title">Kelola file dokumen</h2><p>{attachmentDetails?.title||documentDisplayTitle(managedDocument.title)}</p></div><button className={w.secondary} disabled={busy} onClick={()=>setManagedDocument(null)}>Tutup</button></div>{error&&<p role="alert" className={w.error}>{error}</p>}
     <p><strong>{managedDocument.documentDate?displayDate(managedDocument.documentDate):'Tanggal pengesahan belum diisi'}</strong></p><p className={w.muted}>Terakhir diubah · {displayDate(managedDocument.updatedAt)} · {documentDateStatus(managedDocument.dateStatus)}</p>
-    {managedDocument.lastReviewedAt&&<p className={w.muted}>Review terakhir · {reviewDate(managedDocument.lastReviewedAt)} · {managedDocument.lastReviewedByName||'—'}</p>}
+    {managedDocument.lastReviewedAt&&<p className={w.muted}>Review terakhir · {reviewDate(managedDocument.lastReviewedAt)} · {managedDocument.lastReviewedByName||'Tidak tercatat'}</p>}
     <div className={w.actions}><button className={w.secondary} onClick={()=>{setManagedDocument(null);open(managedDocument.id);}}>Buka detail dokumen</button></div>
     {user.role==='Super user'&&managedDocument.reviewDueAt&&['current','overdue'].includes(managedDocument.reviewStatus)&&<ReviewSchedule dueAt={managedDocument.reviewDueAt} custom={managedDocument.customSchedule} clockOffset={clock} busy={busy} onSave={saveSchedule}/>}
     {user.role==='Super user'&&managedDocument.reviewStatus==='current'&&<button type="button" className={s.reviewReset} disabled={busy||!!reviewing} onClick={()=>resetReview(managedDocument)}>Buka ulang review</button>}
