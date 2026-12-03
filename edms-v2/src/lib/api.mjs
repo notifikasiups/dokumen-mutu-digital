@@ -48,7 +48,15 @@ export async function handle(req,segments){try{
  const formResult=await zohoForms(req,segments,user,{body,response});if(formResult)return formResult;
  if(area==='me')return response({user,canUpload:editable(user)});
  if(area==='logout'&&method==='POST'){await audit(null,user,req,'LOGOUT');const r=response({ok:true});r.cookies.set(cookie(),'',{httpOnly:true,path:'/',maxAge:0});return r;}
- if(area==='stats'&&method==='GET'){const [stats]=await query("SELECT COUNT(*) documents,COALESCE(SUM(active_version-1),0) revisions,COUNT(DISTINCT department) departments,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") <> 'current' THEN 1 ELSE 0 END),0) reviewDue FROM v2_documents d WHERE status='Aktif'");const [files]=await query('SELECT COUNT(*) files,COALESCE(SUM(size),0) bytes FROM v2_files');const recent=await query("SELECT id,code,title,department,active_version activeVersion,updated_at updatedAt FROM v2_documents WHERE status='Aktif' ORDER BY updated_at DESC LIMIT 5");return response({...stats,...files,recent});}
+ if(area==='stats'&&method==='GET'){
+  const [stats]=await query("SELECT COUNT(*) documents,COALESCE(SUM(active_version-1),0) revisions,COUNT(DISTINCT department) departments,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") <> 'current' THEN 1 ELSE 0 END),0) reviewDue,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'current' THEN 1 ELSE 0 END),0) reviewCurrent,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'overdue' THEN 1 ELSE 0 END),0) reviewOverdue,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'version_changed' THEN 1 ELSE 0 END),0) reviewVersionChanged,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'unreviewed' THEN 1 ELSE 0 END),0) reviewUnreviewed FROM v2_documents d WHERE status='Aktif'");
+  const [files]=await query('SELECT COUNT(*) files,COALESCE(SUM(size),0) bytes FROM v2_files');
+  const recent=await query("SELECT d.id,d.code,d.title,d.department,d.kind,d.active_version activeVersion,d.updated_at updatedAt,(SELECT GROUP_CONCAT(DISTINCT f.extension ORDER BY f.extension SEPARATOR ',') FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version) formats FROM v2_documents d WHERE d.status='Aktif' ORDER BY d.updated_at DESC LIMIT 6");
+  const byKind=await query("SELECT kind label,COUNT(*) total FROM v2_documents WHERE status='Aktif' GROUP BY kind ORDER BY total DESC");
+  const byDepartment=await query("SELECT department label,COUNT(*) total FROM v2_documents WHERE status='Aktif' GROUP BY department ORDER BY total DESC");
+  const byPillar=await query("SELECT pillar code,COUNT(*) total FROM (SELECT CASE WHEN category LIKE '0. MM%' OR category LIKE '%/0. MM%' OR category LIKE '%Dokumen Wajib%' THEN 'MM' WHEN category LIKE '1. BMK%' OR category LIKE '%BMK%' THEN 'BMK' WHEN category LIKE '2. BMA%' OR category LIKE '%BMA%' THEN 'BMA' WHEN category LIKE '3. BST%' OR category LIKE '%BST%' THEN 'BST' ELSE 'OTHER' END pillar FROM v2_documents WHERE status='Aktif') p GROUP BY pillar");
+  return response({...stats,...files,recent,byKind,byDepartment,byPillar});
+ }
  if(area==='documents'){
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
   if(key&&operation==='review-schedule'&&method==='PATCH')return response(await scheduleDocumentReview(key,await json(req),user,req));
