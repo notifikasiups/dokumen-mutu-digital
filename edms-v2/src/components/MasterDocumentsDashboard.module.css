@@ -13,11 +13,12 @@
 }
 
 .searchPanel {
-  padding: 18px 20px;
+  padding: 20px 22px;
   margin-bottom: 20px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .searchPanel label {
@@ -88,11 +89,7 @@
 /* Full-width stacked directory banners (Zero colored left stripes, zero bounce) */
 .cards {
   display: grid;
-  gap: 0;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--surface);
-  overflow: hidden;
+  gap: 10px;
 }
 
 .card {
@@ -101,46 +98,47 @@
   gap: 16px;
   align-items: center;
   min-width: 0;
-  min-height: 70px;
-  padding: 14px 20px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
+  min-height: 76px;
+  padding: 16px 22px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.card:last-child {
-  border-bottom: 0;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
 }
 
 .card:hover:enabled {
-  background: var(--surface-subtle);
+  background: #F4FAFC;
+  border-color: var(--brand-border);
+  box-shadow: var(--shadow-md);
 }
 
 .card:disabled {
   cursor: default;
   color: var(--muted);
   background: var(--surface-subtle);
+  box-shadow: none;
   opacity: 0.85;
 }
 
 .cardIcon {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 9px;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  color: var(--brand);
+  color: var(--pln-deep);
+  transition: background-color 130ms ease, color 130ms ease;
 }
 
 .card:hover:enabled .cardIcon {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--pln-deep);
+  border-color: var(--pln-deep);
   color: #FFFFFF;
 }
 
@@ -158,7 +156,7 @@
 }
 
 .card:hover:enabled .cardTitle {
-  color: var(--brand);
+  color: var(--pln-deep);
 }
 
 .watermark {
