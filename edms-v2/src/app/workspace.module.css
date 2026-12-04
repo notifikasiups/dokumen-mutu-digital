@@ -1,23 +1,23 @@
 /* ==========================================================================
    PT PLN (PERSERO) UP SERTIFIKASI — ENTERPRISE EDMS WORKSPACE
-   Clean Corporate Structure (da06299) + Lively Tactile Depth & Rich PLN Identity
-   Dial: ENERGY 2 / RHYTHM 2 / MOTION 1 · Zero AI Slop
+   Clean, Simple, Detailed & Refined Corporate PLN Identity
+   Dial: ENERGY 2 / RHYTHM 2 / MOTION 1 · Zero AI Slop · Zero Stale Rules
    ========================================================================== */
 
 .shell {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
+  grid-template-columns: 266px minmax(0, 1fr);
   min-height: 100dvh;
   min-width: 0;
   overflow-x: clip;
   background: var(--bg);
 }
 
-/* 1. Crisp Architectural Sidebar with Subtle Elevation */
+/* 1. Crisp Architectural Sidebar (Compact & Clear on 768px+ Laptop Screens) */
 .sidebar {
   background: var(--surface);
   border-right: 1px solid var(--line);
-  padding: 0 13px 14px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   position: sticky;
@@ -26,15 +26,15 @@
   align-self: start;
   min-height: 0;
   z-index: 25;
-  box-shadow: 2px 0 14px rgba(15, 23, 42, 0.03);
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.03);
 }
 
 .sidebar > .brand {
   align-self: stretch;
-  width: calc(100% + 26px);
+  width: calc(100% + 24px);
   max-width: none;
-  height: 64px;
-  margin-inline: -13px;
+  height: 62px;
+  margin-inline: -12px;
   padding: 10px 18px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -42,7 +42,7 @@
   flex-shrink: 0;
 }
 
-/* Official PLN Masthead Ribbon */
+/* Signature PLN Tri-Tone Brand Accent Hairline */
 .sidebar > .brand::after {
   content: '';
   position: absolute;
@@ -50,7 +50,7 @@
   right: 0;
   bottom: -1px;
   height: 3px;
-  background: linear-gradient(90deg, var(--pln-deep) 0%, var(--pln-cyan) 72%, var(--pln-yellow) 72%, var(--pln-yellow) 100%);
+  background: linear-gradient(90deg, var(--pln-deep) 0%, var(--pln-cyan) 74%, var(--pln-yellow) 74%, var(--pln-yellow) 100%);
 }
 
 .brand {
@@ -60,7 +60,7 @@
   gap: 11px;
   width: 100%;
   max-width: 268px;
-  height: 50px;
+  height: 48px;
 }
 
 .brand img:first-child,
@@ -68,25 +68,25 @@
   display: block;
   width: 100%;
   height: auto;
-  max-height: 42px;
+  max-height: 40px;
   object-fit: contain;
 }
 
 .brand > span {
   width: 1px;
-  height: 25px;
+  height: 24px;
   background: var(--line-strong);
 }
 
 .productName {
-  margin: 13px 3px 9px;
-  padding: 10px 12px;
-  border-radius: 9px;
+  margin: 11px 2px 7px;
+  padding: 9px 11px;
+  border-radius: 8px;
   background: var(--brand-soft);
   border: 1px solid var(--brand-border);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
   color: var(--pln-deep);
   flex-shrink: 0;
 }
@@ -94,18 +94,18 @@
 .productName > span {
   display: block;
   font-weight: 560;
-  font-size: 11.5px;
+  font-size: 11px;
   color: #366473;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .navSectionLabel {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 10px;
+  font-weight: 720;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--muted);
-  padding: 12px 10px 5px;
+  padding: 10px 10px 4px;
   margin-top: 2px;
 }
 
@@ -125,14 +125,14 @@
   background: transparent;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 37px;
-  padding: 7px 11px;
+  gap: 9px;
+  min-height: 34px;
+  padding: 6px 10px;
   text-align: left;
   color: var(--ink-secondary);
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 540;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 550;
   min-width: 0;
   position: relative;
 }
@@ -152,14 +152,14 @@
   color: var(--pln-deep);
 }
 
-/* Lively Active Navigation Item: Solid PLN Deep Teal Pill */
+/* Active Sidebar Item: Crisp PLN Deep Teal */
 .sidebar nav .navActive,
 .sidebar nav button[aria-current="page"] {
   background: var(--pln-deep);
   border-color: var(--pln-deep-dark);
   color: #FFFFFF;
   font-weight: 640;
-  box-shadow: 0 2px 6px rgba(3, 91, 113, 0.22);
+  box-shadow: 0 2px 6px rgba(3, 91, 113, 0.24);
 }
 
 .sidebar nav .navActive svg,
@@ -169,7 +169,7 @@
 
 .navGroup {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -188,11 +188,11 @@
 }
 
 .sidebar nav .navMasterToggle {
-  width: 32px;
-  min-width: 32px;
+  width: 30px;
+  min-width: 30px;
   flex: none;
   justify-content: center;
-  padding: 6px;
+  padding: 5px;
 }
 
 .sidebar nav .navGroupToggle {
@@ -221,22 +221,22 @@
 .navChildren {
   display: grid;
   gap: 2px;
-  margin: 2px 0 6px 18px;
+  margin: 2px 0 4px 16px;
   padding: 2px 0 2px 10px;
   border-left: 1.5px solid var(--line-strong);
 }
 
 .sidebar nav .navChildren button {
-  min-height: 33px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  font-size: 12.5px;
+  min-height: 31px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
   font-weight: 520;
 }
 
 .navChildren button svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex: none;
 }
 
@@ -250,26 +250,26 @@
 
 .sidebar .navDisabled .navSoon {
   margin-left: auto;
-  padding: 2px 6px;
+  padding: 1.5px 6px;
   border-radius: 4px;
   background: var(--yellow-soft);
   border: 1px solid var(--warning-border);
   color: var(--yellow-ink);
-  font-size: 10px;
-  font-weight: 640;
+  font-size: 9.5px;
+  font-weight: 650;
   white-space: nowrap;
 }
 
 .sidebarBottom {
   margin-top: auto;
   display: flex;
-  gap: 10px;
+  gap: 9px;
   align-items: center;
-  padding: 10px 11px;
+  padding: 9px 10px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 9px;
   background: var(--surface-subtle);
-  min-height: 54px;
+  min-height: 50px;
   flex-shrink: 0;
 }
 
@@ -279,7 +279,7 @@
 }
 
 .sidebarBottom strong {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--ink);
   display: block;
@@ -296,10 +296,10 @@
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink-secondary);
-  width: 33px;
-  height: 33px;
-  min-width: 33px;
-  min-height: 33px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
   border-radius: 7px;
   display: grid;
   place-items: center;
@@ -313,8 +313,8 @@
 }
 
 .avatar {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   background: var(--pln-deep);
   display: grid;
@@ -341,13 +341,13 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  height: 64px;
+  height: 62px;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 0 clamp(22px, 2.8vw, 38px);
+  padding: 0 clamp(22px, 2.8vw, 36px);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
@@ -426,7 +426,7 @@
 }
 
 .main {
-  padding: 24px clamp(22px, 2.8vw, 38px) 48px;
+  padding: 24px clamp(22px, 2.8vw, 36px) 48px;
   width: 100%;
   max-width: 1380px;
   min-width: 0;
@@ -442,7 +442,7 @@
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 14px 20px;
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 
 .pageHead h1 {
@@ -541,28 +541,68 @@
 }
 
 /* ==========================================================================
-   4. LIVELY CORPORATE DASHBOARD (Preserves Clean da06299 Structure + Visual Warmth)
+   4. REFINED PLN CORPORATE DASHBOARD — SIMPLE, DETAILED & LIVELY
    ========================================================================== */
 
-/* Elevated Corporate Welcome Banner Card (Gives focal anchor so top doesn't feel bare) */
+/* Corporate Header Banner with Subtle Architectural Accent & Gold Signature Line */
 .workspaceHeader {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px 24px;
-  padding: 22px 26px;
+  gap: 18px 28px;
+  padding: 24px 28px;
   margin-bottom: 20px;
   border-radius: 12px;
   background-color: #035B71;
-  background-image: linear-gradient(110deg, #023847 0%, #035B71 62%, #05718B 100%);
-  border: 1px solid #023847;
+  background-image: linear-gradient(112deg, #023341 0%, #035B71 58%, #04748F 100%);
+  border: 1px solid #023341;
   color: #FFFFFF;
-  box-shadow: 0 8px 22px -6px rgba(2, 56, 71, 0.28);
+  box-shadow: 0 8px 24px -6px rgba(2, 51, 65, 0.28);
+}
+
+.workspaceHeader::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--pln-yellow) 0%, var(--pln-yellow) 18%, rgba(255, 255, 255, 0.14) 18%, rgba(255, 255, 255, 0.14) 100%);
+}
+
+.workspaceTitle {
+  position: relative;
+  z-index: 1;
+}
+
+.workspaceMetaLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #AEE5F2;
+}
+
+.workspaceRoleTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 620;
 }
 
 .workspaceTitle h1 {
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 740;
   letter-spacing: -0.022em;
   color: #FFFFFF;
@@ -571,8 +611,8 @@
 .workspaceTitle p {
   margin-top: 5px;
   font-size: 13.5px;
-  color: #D6EEF4;
-  max-width: 62ch;
+  color: #D8EFF5;
+  max-width: 60ch;
 }
 
 .workspaceTitle strong {
@@ -581,6 +621,8 @@
 }
 
 .workspaceActions {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -603,18 +645,18 @@
 .workspaceHeader .primary {
   background: #FFFFFF;
   border-color: #FFFFFF;
-  color: #023847;
+  color: #023341;
   font-weight: 680;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
 }
 
 .workspaceHeader .primary:hover:not(:disabled) {
-  background: #F0F9FC;
-  border-color: #F0F9FC;
-  color: #022B37;
+  background: #EEF8FB;
+  border-color: #EEF8FB;
+  color: #012530;
 }
 
-/* 4 Distinct Elevated KPI Cards with Meaningful Tinted Icon Badges */
+/* 4 Distinct Elevated KPI Cards with Crisp Hierarchy & Detail Footers */
 .summaryStrip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -630,7 +672,7 @@
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
@@ -683,12 +725,12 @@
 }
 
 .kpiValue {
-  font-size: 29px;
+  font-size: 30px;
   font-weight: 760;
   letter-spacing: -0.03em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .kpiStatusWarn {
@@ -714,11 +756,11 @@
 .kpiFoot {
   font-size: 12px;
   color: var(--muted);
-  padding-top: 8px;
+  padding-top: 9px;
   border-top: 1px solid var(--surface-muted);
 }
 
-/* Certification Directory Panel (Clean 2x2 Matrix with Tactile Hover & Count Badges) */
+/* Certification Directory Panel (Clean 2x2 Matrix with Proportion Bars & Count Chips) */
 .directoryPanel {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -734,8 +776,8 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 16px;
-  padding: 17px 22px;
-  background: linear-gradient(180deg, #F7FBFD 0%, #F1F7FA 100%);
+  padding: 16px 22px;
+  background: linear-gradient(180deg, #F7FBFD 0%, #F0F6F9 100%);
   border-bottom: 1px solid var(--line);
 }
 
@@ -758,9 +800,8 @@
 
 .pillarRow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  flex-direction: column;
+  gap: 10px;
   padding: 16px 22px;
   background: var(--surface);
   border: 0;
@@ -781,6 +822,14 @@
 
 .pillarRow:hover {
   background: #F3FAFC;
+}
+
+.pillarRowTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
 }
 
 .pillarLeft {
@@ -834,7 +883,7 @@
   display: block;
   font-size: 12px;
   color: var(--muted);
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 .pillarCount {
@@ -852,7 +901,21 @@
   flex-shrink: 0;
 }
 
-/* Visual Analytics Row (Distribution Chart + Donut Ring) */
+.pillarMeter {
+  width: 100%;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.pillarMeterFill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--pln-deep) 0%, var(--pln-cyan) 100%);
+  border-radius: 3px;
+}
+
+/* Visual Analytics Row (Composition & Formats + Review Compliance Donut) */
 .analyticsGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
@@ -869,13 +932,13 @@
 
 .stackedBar {
   display: flex;
-  height: 12px;
+  height: 11px;
   width: 100%;
   border-radius: 6px;
   overflow: hidden;
   background: var(--surface-muted);
   gap: 2px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .stackedSegment {
@@ -885,8 +948,7 @@
 
 .distList {
   display: grid;
-  gap: 11px;
-  margin-top: auto;
+  gap: 8px;
 }
 
 .distRow {
@@ -928,6 +990,35 @@
   font-size: 12px;
   color: var(--muted);
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Format Summary Row under Composition */
+.formatSummaryRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.formatChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-secondary);
+}
+
+.formatChip strong {
+  color: var(--ink);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1761,7 +1852,7 @@
 .footer {
   color: var(--muted);
   font-size: 12px;
-  padding: 15px clamp(22px, 2.8vw, 38px) 22px;
+  padding: 15px clamp(22px, 2.8vw, 36px) 22px;
   border-top: 1px solid var(--line);
   background: var(--surface);
   display: flex;
@@ -1916,7 +2007,7 @@
 /* 8. Responsive Breakpoints */
 @media (max-width: 1200px) {
   .shell {
-    grid-template-columns: 244px minmax(0, 1fr);
+    grid-template-columns: 240px minmax(0, 1fr);
   }
   .summaryStrip {
     grid-template-columns: repeat(2, minmax(0, 1fr));

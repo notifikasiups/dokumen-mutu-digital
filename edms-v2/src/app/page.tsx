@@ -108,10 +108,15 @@ export default function Workspace(){
   const currentDash=(compliancePct/100)*ringCircumference;
   const kindColors=['#035B71','#008BA3','#0D9488','#D97706','#64748B'];
   const kindsList:{label:string;total:number}[]=Array.isArray(stats?.byKind)&&stats.byKind.length?stats.byKind:[];
+  const formatList:{ext:string;total:number}[]=Array.isArray(stats?.byFormat)?stats.byFormat:[];
   const pillarCounts=new Map<string,number>((stats?.byPillar||[]).map((p:any)=>[String(p.code),Number(p.total)]));
   return <>
    <header className={s.workspaceHeader}>
     <div className={s.workspaceTitle}>
+     <div className={s.workspaceMetaLine}>
+      <span>PT PLN (Persero) · Unit Pelaksana Sertifikasi</span>
+      <span className={s.workspaceRoleTag}>{user.role}{user.bidang?' · '+user.bidang:''}</span>
+     </div>
      <h1>Dashboard</h1>
      <p>Ringkasan pengendalian dokumen mutu aktif dan jadwal evaluasi tahunan untuk <strong>{user.fullName}</strong>.</p>
     </div>
@@ -176,15 +181,19 @@ export default function Workspace(){
       ['3. BST','BST','Sertifikasi Person dan Umum','Prosedur, Instruksi Kerja, dan Formulir BST']
      ].map(([badge,key,title,desc])=>{
       const n=pillarCounts.get(key);
+      const pct=totalDocs>0&&n!==undefined?Math.max(3,Math.round((n/totalDocs)*100)):0;
       return <button type="button" key={badge} className={s.pillarRow} onClick={()=>navigate('documents',undefined,'Sertifikasi')}>
-       <div className={s.pillarLeft}>
-        <span className={s.pillarCode}>{badge}</span>
-        <div className={s.pillarInfo}>
-         <strong>{title}</strong>
-         <span>{desc}</span>
+       <div className={s.pillarRowTop}>
+        <div className={s.pillarLeft}>
+         <span className={s.pillarCode}>{badge}</span>
+         <div className={s.pillarInfo}>
+          <strong>{title}</strong>
+          <span>{desc}</span>
+         </div>
         </div>
+        {n!==undefined&&<span className={s.pillarCount}>{n} dokumen</span>}
        </div>
-       {n!==undefined&&<span className={s.pillarCount}>{n} dokumen</span>}
+       {n!==undefined&&<div className={s.pillarMeter} aria-hidden="true"><div className={s.pillarMeterFill} style={{width:`${pct}%`}}/></div>}
       </button>;
      })}
     </div>
@@ -214,6 +223,17 @@ export default function Workspace(){
          </div>;
         })}
        </div>
+       {formatList.length>0&&(
+        <div className={s.formatSummaryRow}>
+         {formatList.map(f=>(
+          <span key={f.ext} className={s.formatChip}>
+           <span className={s.docFormatPill} data-ext={f.ext}>{f.ext}</span>
+           <strong>{f.total}</strong>
+           <span>dokumen</span>
+          </span>
+         ))}
+        </div>
+       )}
       </>
      ):<p className={s.muted}>Komposisi akan terisi setelah dokumen tersedia di register.</p>}
     </section>
