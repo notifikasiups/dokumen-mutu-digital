@@ -1,6 +1,6 @@
 import {isPolicySection} from './register-category.mjs';
 import {assertVersionPair,inspectVersion} from './version-inspection.mjs';
-import {reviewStatusSql} from './review-schedule.mjs';
+import {reviewStatusSql,reviewColumns,reviewFields} from './review-schedule.mjs';
 import {NextResponse} from 'next/server';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs/promises';
@@ -65,6 +65,12 @@ export async function handle(req,segments){try{
   }
   const recentAudit=await query('SELECT id,actor_name actorName,action,document_id documentId,created_at createdAt FROM v2_audit'+(user.role==='Super user'?'':' WHERE actor_id=?')+' ORDER BY id DESC LIMIT 5',user.role==='Super user'?[]:[user.id]);
   return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,pillarFolders,recentAudit});
+ }
+ if(area==='notifications'&&method==='GET'){
+  const [countRow]=await query("SELECT COUNT(*) total FROM v2_documents d WHERE d.status='Aktif' AND ("+reviewStatusSql+")='overdue'");
+  const overdueRows=await query("SELECT d.id,d.code,d.title,d.department,d.category,d.active_version activeVersion,d.review_due_override_utc,review_user.full_name last_reviewed_by_name,f.category folder_category,f.relative_path folder_relative_path,"+reviewColumns+" FROM v2_documents d LEFT JOIN users review_user ON review_user.id=d.last_reviewed_by LEFT JOIN v2_document_folders df ON df.document_id=d.id LEFT JOIN v2_folder_nodes f ON f.id=df.folder_id AND f.is_deleted=0 WHERE d.status='Aktif' AND ("+reviewStatusSql+")='overdue' ORDER BY review_due_at ASC,d.title ASC LIMIT 50");
+  const items=overdueRows.map(r=>({id:r.id,code:r.code,title:r.title,department:r.department,category:r.category,folderPath:r.folder_category?(r.folder_relative_path?r.folder_category+'/'+r.folder_relative_path:r.folder_category):r.category||'',activeVersion:Number(r.activeVersion),lastReviewedByName:r.last_reviewed_by_name||null,...reviewFields(r)}));
+  return response({total:Number(countRow?.total||0),items});
  }
  if(area==='documents'){
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
