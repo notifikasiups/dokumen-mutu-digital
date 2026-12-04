@@ -7,10 +7,10 @@ assert(['localhost','127.0.0.1'].includes(base.hostname));
 const root={id:'test-mm',name:'0. MM - Pedoman Sistem Manajemen Mutu',parentId:null,department:'UP Sertifikasi',canManage:true,updatedAt:'2026-11-24'};
 root.category=root.name;
 const attachment={...root,id:'test-attachment',parentId:root.id,name:'Lampiran',relativePath:'Lampiran'};
-const doc={id:'DUMMY-MM',title:'Pedoman Sistem Manajemen Mutu',code:'DUMMY-MM.01',category:root.name,department:root.department,kind:'Manual Mutu',activeVersion:2,lockVersion:1,documentDate:'2025-11-24',dateStatus:'verified',updatedAt:'2026-11-24',canEdit:true,canReview:true,reviewStatus:'overdue',reviewDue:true,reviewDueAt:'2026-11-26T01:00:00Z',reviewClock:'2026-11-29T01:00:00Z'};
+const doc={id:'DUMMY-MM',title:'Pedoman Sistem Manajemen Mutu',code:'DUMMY-MM.01',category:root.name,department:root.department,kind:'Manual Mutu',activeVersion:2,revision:'04',lockVersion:1,documentDate:'2025-11-24',dateStatus:'verified',updatedAt:'2026-11-24',canEdit:true,canReview:true,reviewStatus:'overdue',reviewDue:true,reviewDueAt:'2026-11-26T01:00:00Z',reviewClock:'2026-11-29T01:00:00Z'};
 const files=[
- {...doc,id:'DUMMY-L1',code:'DUMMY-LMP.01',title:'Struktur organisasi dan tanggung jawab UP Sertifikasi',kind:'Lampiran',reviewDue:false,reviewStatus:'current',reviewDueAt:'2027-11-24T02:00:00Z'},
- {...doc,id:'DUMMY-L2',code:'DUMMY-LMP.02',title:'Daftar acuan sistem manajemen mutu',kind:'Lampiran',reviewDueAt:null,reviewStatus:'unreviewed'},
+ {...doc,id:'DUMMY-L1',code:'DUMMY-LMP.01',title:'Lampiran 1 - Struktur organisasi dan tanggung jawab UP Sertifikasi',kind:'Lampiran',reviewDue:false,reviewStatus:'current',reviewDueAt:'2027-11-24T02:00:00Z'},
+ {...doc,id:'DUMMY-L2',code:'DUMMY-LMP.02',title:'Lampiran 2 - Daftar acuan sistem manajemen mutu',kind:'Lampiran',reviewDueAt:null,reviewStatus:'unreviewed'},
 ];
 const browser=await puppeteer.launch({headless:true,args:['--no-sandbox']});
 try{
@@ -35,6 +35,11 @@ try{
  await page.goto(base.origin+'/?view=documents&category=Sertifikasi');
  await page.locator('button[aria-label="'+root.name+'"]').click();
  await page.waitForSelector('button[aria-label="Opsi dokumen '+files[0].title+'"]');
+ const link=await page.locator('button::-p-text(Struktur organisasi dan tanggung jawab UP Sertifikasi)').waitHandle();
+ assert.equal(await link.evaluate(el=>el.textContent),'Struktur organisasi dan tanggung jawab UP Sertifikasi');
+ const row=await link.evaluate(el=>el.closest('li').innerText);
+ assert.match(row,/Lampiran 1/);assert.match(row,/Revisi · 04/);assert.match(row,/24 Nov 2025/);
+ assert.ok(await link.evaluate(el=>{const meta=el.nextElementSibling;return Math.abs(el.getBoundingClientRect().left-meta.getBoundingClientRect().left)<1&&el.getBoundingClientRect().bottom<=meta.getBoundingClientRect().top;}));
  assert.equal(await page.$$eval('ul[aria-label="Daftar dokumen"]',lists=>lists.length),2);
  assert.equal(await page.$$eval('button[aria-label^="Tandai direview:"]',buttons=>buttons.length),2);
  for(const width of [1440,1024,820,390,320]){

@@ -1,7 +1,7 @@
-import {hash,id,safeEntry,fail} from './core.mjs';
+import {hash,id,safeEntry,fail,editable} from './core.mjs';
 import {rows} from './db.mjs';
 import {audit} from './security.mjs';
-import {departmentCode,departmentLabels,departmentsMatch} from './document-classification.mjs';
+import {departmentCode,departmentLabels,departmentsMatch,editsAllDepartments} from './document-classification.mjs';
 
 export function zipLocation(entryPath,directory=false){
  const normalized=safeEntry(String(entryPath));
@@ -26,7 +26,7 @@ export function validateFolderName(value,{preserve=false}={}){
 
 async function reuseDeletedFolder(c,folder,user,req){
  if(!folder.is_deleted)return folder;
- if(user.role!=='Super user'&&!(user.role==='Editor'&&folder.department&&departmentsMatch(folder.department,user.bidang)))fail('Tidak berhak memakai kembali folder di bidang lain',403);
+ if(!editable(user,folder))fail('Tidak berhak memakai kembali folder di bidang lain',403);
  const [children]=await rows(c,'SELECT COUNT(*) total FROM v2_folder_nodes WHERE parent_id=? AND is_deleted=0',[folder.id]);
  const [documents]=await rows(c,'SELECT COUNT(*) total FROM v2_document_folders WHERE folder_id=?',[folder.id]);
  if(Number(children.total)||Number(documents.total))fail('Folder terhapus masih memiliki isi. Hubungi Super user untuk pemeriksaan.',409);
@@ -48,22 +48,22 @@ async function ensureCategory(c,category,user,req,requestedDepartment=null,allow
   if(!master.is_active)await rows(c,"UPDATE v2_master_values SET is_active=1,lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?",[master.id]);
  }
  if(!folder){
-  const code=departmentCode(name),department=code?departmentLabels[code]:(user.role==='Editor'?user.bidang||null:requestedDepartment||null);
+  const code=departmentCode(name),department=code?departmentLabels[code]:(editsAllDepartments(user)?requestedDepartment||user.bidang||null:user.bidang||null);
   const folderId=id();
   await rows(c,'INSERT INTO v2_folder_nodes(id,parent_id,category,relative_path,name,path_hash,department,created_by) VALUES(?,NULL,?,?,?,?,?,?)',
    [folderId,name,'',name,digest,department,user.id||null]);
   folder={id:folderId,parent_id:null,category:name,relative_path:'',name,path_hash:digest,department,is_deleted:0};
   await audit(c,user,req,'CREATE_FOLDER',null,{folderId,category:name,relativePath:''});
  }
- if(!(allowDepartmentOverride&&user.role==='Super user')&&folder.department&&requestedDepartment&&!departmentsMatch(folder.department,requestedDepartment))fail('Bidang dokumen berbeda dari bidang kategori folder',409);
+ if(!(allowDepartmentOverride&&editsAllDepartments(user))&&folder.department&&requestedDepartment&&!departmentsMatch(folder.department,requestedDepartment))fail('Bidang dokumen berbeda dari bidang kategori folder',409);
  return folder;
 }
 
 export async function ensureFolderLocation(c,{category='',relativePath='',department=null,allowDepartmentOverride=false},user,req){
  if(!category)return {folderId:null,category:'',relativePath:''};
  const root=await ensureCategory(c,category,user,req,department,allowDepartmentOverride);
- if(!(allowDepartmentOverride&&user.role==='Super user')&&root.department&&department&&!departmentsMatch(root.department,department))fail('Bidang dokumen berbeda dari bidang kategori folder',409);
- if(user.role==='Editor'&&(!root.department||!departmentsMatch(root.department,user.bidang)))fail('Folder berada di luar bidang akun Anda',403);
+ if(!(allowDepartmentOverride&&editsAllDepartments(user))&&root.department&&department&&!departmentsMatch(root.department,department))fail('Bidang dokumen berbeda dari bidang kategori folder',409);
+ if(!editable(user,root))fail('Folder berada di luar bidang akun Anda',403);
  let parent=root,currentRelative='';
  const names=relativePath?String(relativePath).split('/').filter(Boolean):[];
  for(const part of names){
@@ -79,6 +79,7 @@ export async function ensureFolderLocation(c,{category='',relativePath='',depart
    child={id:folderId,parent_id:parent.id,category,relative_path:currentRelative,name,path_hash:digest,department:root.department,is_deleted:0};
    await audit(c,user,req,'CREATE_FOLDER',null,{folderId,category,relativePath:currentRelative});
   }
+  if(!editable(user,child))fail('Subfolder berada di luar bidang akun Anda',403);
   child=await reuseDeletedFolder(c,child,user,req);
   parent=child;
  }

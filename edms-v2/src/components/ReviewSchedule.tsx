@@ -8,7 +8,7 @@ const wib = new Intl.DateTimeFormat('id-ID', {
   hourCycle: 'h23', timeZone: 'Asia/Jakarta',
 });
 export function reviewDate(value: string | null) {
-  return value ? wib.format(new Date(value)) + ' WIB' : '—';
+  return value ? wib.format(new Date(value)) + ' WIB' : '-';
 }
 
 function inputWib(time: number) {

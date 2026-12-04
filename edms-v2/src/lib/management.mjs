@@ -1,3 +1,4 @@
+import {departmentAliases,editsAllDepartments} from './document-classification.mjs';
 import bcrypt from 'bcryptjs';
 import {query,rows,withTransaction} from './db.mjs';
 import {id,text,fail,editable} from './core.mjs';
@@ -12,7 +13,7 @@ export function filters(url,user){
  const args=[],clauses=[];const status=url.searchParams.get('status')||'Aktif';
  if(!['Aktif','Diarsipkan','Sampah'].includes(status))fail('Status tidak valid');
  clauses.push('d.status=?');args.push(status);
- if(status!=='Aktif'&&user.role!=='Super user'){clauses.push('d.department=?');args.push(user.bidang||'');if(!editable(user))clauses.push('1=0');}
+ if(status!=='Aktif'&&!editsAllDepartments(user)){const aliases=departmentAliases(user.bidang);clauses.push('d.department IN ('+aliases.map(()=>'?').join(',')+')');args.push(...aliases);if(!editable(user))clauses.push('1=0');}
  for(const field of ['kind','department','category']){const value=url.searchParams.get(field);if(value){clauses.push('d.'+field+(field==='department'||field==='category'?' LIKE ?':'=?'));args.push(field==='department'||field==='category'?'%'+value+'%':value);}}
  const search=url.searchParams.get('search')?.trim();if(search){clauses.push('(d.code LIKE ? OR d.title LIKE ? OR d.category LIKE ?)');args.push(...Array(3).fill('%'+search+'%'));}
  const ext=url.searchParams.get('extension');if(ext){if(!['pdf','docx','xlsx'].includes(ext))fail('Format tidak valid');clauses.push('EXISTS(SELECT 1 FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version AND f.extension=?)');args.push(ext);}
@@ -66,8 +67,33 @@ export async function mutateDocument(target,action,data,user,req){return withTra
  }else fail('Aksi tidak didukung');
  await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[doc.id]);await audit(c,user,req,action.toUpperCase().replaceAll('-','_'),doc.id,{reason,before:doc,after:patch});return {id:doc.id,ok:true};
 });}
+export function validateAccountDeletion(actorId,targetId,activeAdmin,activeCount){
+ if(Number(actorId)===Number(targetId))fail('Tidak dapat menghapus akun sendiri',409);
+ if(activeAdmin&&Number(activeCount)<=1)fail('Minimal satu Admin aktif wajib tersedia',409);
+}
+async function lockAdministrator(c,user){
+ const [role]=await rows(c,"SELECT id FROM roles WHERE name='Super user' FOR UPDATE");
+ const [current]=await rows(c,'SELECT id FROM users WHERE id=? AND role_id=? AND is_active=1 AND deleted_at IS NULL FOR UPDATE',[user.id,role.id]);
+ if(!current)fail('Akses Super user sudah berubah',403);
+ return role;
+}
+async function deleteAccount(key,user,req){
+ const uid=Number(key);
+ if(!Number.isSafeInteger(uid)||uid<=0)fail('ID user tidak valid');
+ return withTransaction(async c=>{
+  const role=await lockAdministrator(c,user);
+  const [account]=await rows(c,'SELECT id,username,full_name,role_id,is_active FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE',[uid]);
+  if(!account)fail('User tidak ditemukan',404);
+  const [count]=await rows(c,'SELECT COUNT(*) n FROM users WHERE role_id=? AND is_active=1 AND deleted_at IS NULL',[role.id]);
+  validateAccountDeletion(user.id,uid,account.role_id===role.id&&account.is_active,count.n);
+  await rows(c,'UPDATE users SET is_active=0,deleted_at=NOW(3) WHERE id=?',[uid]);
+  await audit(c,user,req,'DELETE_USER',null,{userId:uid,username:account.username,fullName:account.full_name,roleId:account.role_id});
+  return {ok:true};
+ });
+}
 export async function manageUsers(method,key,data,user,req){admin(user);
- if(method==='GET'){return {users:await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.is_active isActive,u.role_id roleId,r.name role FROM users u JOIN roles r ON r.id=u.role_id ORDER BY u.username'),roles:await query('SELECT id,name FROM roles ORDER BY name')};}
+ if(method==='DELETE')return deleteAccount(key,user,req);
+ if(method==='GET'){return {users:await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.is_active isActive,u.role_id roleId,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.deleted_at IS NULL ORDER BY u.username'),roles:await query('SELECT id,name FROM roles ORDER BY name')};}
  const roleId=Number(data.roleId);const [role]=await query('SELECT id,name FROM roles WHERE id=?',[roleId]);if(!role)fail('Role tidak valid');
  if(!['Super user','Editor','Viewer'].includes(role.name))fail('Role tidak valid');
  const fullName=text(data.fullName,120),bidang=role.name==='Editor'?text(data.bidang,80):text(data.bidang||'Umum',80),isActive=data.isActive===false?0:1;
@@ -76,10 +102,9 @@ export async function manageUsers(method,key,data,user,req){admin(user);
  const passwordHash=password?await bcrypt.hash(password,12):null;
  return withTransaction(async c=>{
   // Serialize account changes so two administrators cannot disable each other simultaneously.
-  await rows(c,"SELECT id FROM roles WHERE name='Super user' FOR UPDATE");
+  const adminRole=await lockAdministrator(c,user);
   if(!key){const username=text(data.username,60);if(!/^[A-Za-z0-9_.-]+$/.test(username))fail('Username hanya huruf, angka, titik, _ atau -');const result=await rows(c,'INSERT INTO users(username,full_name,password_hash,role_id,bidang,is_active) VALUES(?,?,?,?,?,?)',[username,fullName,passwordHash,roleId,bidang,isActive]);await audit(c,user,req,'CREATE_USER',null,{userId:result.insertId,username,roleId});return {ok:true,id:result.insertId};}
-  const uid=Number(key);if(!Number.isSafeInteger(uid)||uid<=0)fail('ID user tidak valid');const [old]=await rows(c,'SELECT * FROM users WHERE id=? FOR UPDATE',[uid]);if(!old)fail('User tidak ditemukan',404);
-  const [adminRole]=await rows(c,"SELECT id FROM roles WHERE name='Super user'");
+  const uid=Number(key);if(!Number.isSafeInteger(uid)||uid<=0)fail('ID user tidak valid');const [old]=await rows(c,'SELECT * FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE',[uid]);if(!old)fail('User tidak ditemukan',404);
   if(uid===user.id&&(!isActive||roleId!==adminRole.id))fail('Tidak dapat menonaktifkan atau menurunkan role akun sendiri');
   if(old.role_id===adminRole.id&&old.is_active&&(!isActive||roleId!==adminRole.id)){const [count]=await rows(c,'SELECT COUNT(*) n FROM users WHERE role_id=? AND is_active=1',[adminRole.id]);if(Number(count.n)<=1)fail('Minimal satu Admin aktif wajib tersedia');}
   await rows(c,'UPDATE users SET full_name=?,bidang=?,role_id=?,is_active=?'+(passwordHash?',password_hash=?':'')+' WHERE id=?',[fullName,bidang,roleId,isActive,...(passwordHash?[passwordHash]:[]),uid]);await audit(c,user,req,'UPDATE_USER',null,{userId:uid,roleId,isActive,passwordReset:!!passwordHash});return {ok:true};

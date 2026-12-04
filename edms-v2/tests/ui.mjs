@@ -7,6 +7,10 @@ const browser=await puppeteer.launch({headless:true,args:['--no-sandbox','--disa
 const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const uid='10000000-0000-4000-8000-000000000001',fileId='10000000-0000-4000-8000-000000000002';
 const sample={id:uid,code:'DUMMY-PR.01',title:'DUMMY Prosedur pengelolaan dokumen mutu',department:'BMK',kind:'SOP/Prosedur',category:'DUMMY Test',activeVersion:2,lockVersion:0,status:'Aktif',reviewStatus:'unreviewed',reviewDue:true,canReview:true,lastReviewedAt:null,lastReviewedByName:null,reviewDueAt:null,updatedAt:'2026-10-22 15:00:00',canEdit:true,versions:[{id:'v2',number:2,revision:'1',summary:'DUMMY: perbaikan langkah pemeriksaan',actorName:'Pengguna Uji',createdAt:'2026-10-22 15:00:00',files:[{id:fileId,name:'DUMMY-prosedur-hasil-konversi.docx',extension:'docx',origin:'converted',size:10000,note:'Teks dapat diedit; periksa tata letak.'},{id:'pdf-original',name:'DUMMY-prosedur.pdf',extension:'pdf',origin:'original',size:25000}]},{id:'v1',number:1,revision:'0',summary:'DUMMY: unggah awal',actorName:'Pengguna Uji',createdAt:'2026-10-21 12:00:00',files:[]}]};
+const workbook={id:'xlsx-new',extension:'xlsx',origin:'original',name:'DUMMY-daftar.xlsx',size:1800};
+sample.versions[0].files.push(workbook);
+sample.versions[1].files.push({...workbook,id:'xlsx-old'});
+sample.documentDate='2026-11-26';
 const rootFolder={id:'20000000-0000-4000-8000-000000000001',parentId:null,category:'Sertifikasi',relativePath:'',name:'Sertifikasi',department:'BMK',canManage:true,path:'Sertifikasi',updatedAt:'2026-10-22 15:00:00'};
 const childFolder={id:'20000000-0000-4000-8000-000000000002',parentId:rootFolder.id,category:rootFolder.category,relativePath:'DUMMY Subfolder',name:'DUMMY Subfolder',department:'BMK',canManage:true,path:rootFolder.path+'/DUMMY Subfolder',updatedAt:'2026-10-22 15:00:00'};
 let bulkFixture=false,createdUserPayload,skippedImport=false,reviewRequests=0,reviewed=false;
@@ -45,6 +49,8 @@ await page.setRequestInterception(true);page.on('request',async req=>{const url=
  else if(p==='uploads')data={id:'dummy-upload',parts:1,chunkSize:4194304};
  else if(p==='uploads/dummy-upload/part'){parts++;data={ok:true};}
  else if(p==='uploads/dummy-upload/complete'){completed++;data={jobId:'dummy-job'};}
+ else if(p==='files/xlsx-new/sheet')data={sheets:['Daftar','Rekap'],cells:[{address:'A1',value:'DUMMY Status'},{address:'B1',value:'Selesai'}],pages:1,total:2};
+ else if(p==='files/xlsx-new/compare')data={total:1,changes:[{location:'Daftar!B1',before:'Dalam proses',after:'Selesai'}]};
  else if(p==='files/'+fileId+'/ticket'){tickets++;data={ticket:'dummy-ticket'};}
  else if(p==='audit')data={total:1,page:1,events:[{id:1,actorName:'Pengguna Uji',action:'UPDATE_DOCUMENT',createdAt:'2026-10-22 15:00:00',documentId:uid,context:'{"summary":"DUMMY test"}'}]};
  await req.respond({status,contentType:'application/json',body:JSON.stringify(data)});
@@ -89,15 +95,27 @@ await page.setViewport({width:1440,height:1000});await page.goto(process.env.TES
 }
 await page.goto((process.env.TEST_BASE_URL||'http://localhost:3100')+'/?view=documents&category=Asesmen');
 await page.waitForFunction(()=>document.querySelector('main h1')?.textContent==='Master Dokumen');
-await page.waitForFunction(()=>document.body.innerText.includes('Folder tersedia'));
+await page.waitForSelector('#master-search');
 await page.type('#master-search','DUMMY');
 await page.waitForSelector('section[role=search] li button');
 await page.click('section[role=search] li button');await visible('Format tersedia');
 await page.goBack();await page.waitForSelector('#master-search');
 await visible('Asesmen');await visible('Konsultasi Sistem Manajemen');await page.screenshot({path:path.join(output,'master-services.png')});
 await page.setViewport({width:390,height:820});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-await page.screenshot({path:path.join(output,'master-services-mobile.png'),fullPage:true});await page.setViewport({width:1440,height:1000});assert.equal(await page.evaluate(()=>[...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('File Explorer'))),false);await page.evaluate(()=>[...document.querySelectorAll('main button')].find(b=>b.textContent.includes('Sertifikasi')&&b.textContent.includes('Folder tersedia'))?.click());await visible('Dokumen Mutu Sertifikasi');await visible(childFolder.name);
-await clickFolder(childFolder.name);await visible(sample.title);await clickText(sample.title);await visible('Format tersedia');await clickText('Kembali');await visible(sample.title);
+await page.screenshot({path:path.join(output,'master-services-mobile.png'),fullPage:true});await page.setViewport({width:1440,height:1000});assert.equal(await page.evaluate(()=>[...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('File Explorer'))),false);await page.evaluate(()=>[...document.querySelectorAll('main button')].find(b=>b.textContent.trim()==='Sertifikasi')?.click());await visible('Dokumen Mutu Sertifikasi');await visible(childFolder.name);
+await clickFolder(childFolder.name);await visible(sample.title);await clickText(sample.title);await visible('Format tersedia');
+await page.waitForSelector('input[name=approvalDate]');
+assert.equal(await page.$eval('input[name=approvalDate]',input=>input.value),'2026-11-26');
+await page.$$eval('main strong',titles=>{
+ const label=titles.find(title=>title.textContent==='DUMMY-daftar.xlsx');
+ const button=[...label.parentElement.parentElement.querySelectorAll('button')].find(item=>item.textContent==='Preview');
+ button.click();
+});
+await visible('DUMMY Status');
+await page.locator('button::-p-text(Bandingkan dengan versi 1)').click();
+await visible('Daftar!B1');
+await page.screenshot({path:path.join(output,'excel-riwayat-revisi.png'),fullPage:true});
+await clickText('Kembali');await visible(sample.title);
 assert.equal(await page.$eval('nav[aria-label="Lokasi dokumen"] [aria-current=page]',el=>el.textContent),childFolder.name);
 const searchRequest=page.waitForRequest(r=>new URL(r.url()).searchParams.has('search'));
 await page.type('input[aria-label="Cari file dan folder"]','DUMMY');await clickText('Cari');

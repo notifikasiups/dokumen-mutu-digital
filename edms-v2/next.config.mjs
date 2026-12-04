@@ -8,7 +8,7 @@ const config = {
   outputFileTracingIncludes: {
     '/**': [
       'src/lib/**/*.mjs', 'scripts/*.mjs', 'scripts/*.py', 'sql/*.sql',
-      'node_modules/jose/**/*', 'node_modules/pdfjs-dist/**/*',
+      'node_modules/saxes/**/*', 'node_modules/xmlchars/**/*', 'node_modules/jose/**/*', 'node_modules/pdfjs-dist/**/*',
       'node_modules/pdf-parse/**/*', 'node_modules/@napi-rs/**/*',
     ],
   },

@@ -16,7 +16,7 @@ for (const dependency of dependencies) {
   await import(pathToFileURL(resolved).href);
   checked.push(dependency);
 }
-for (const module of ['db', 'core', 'security', 'documents', 'conversion', 'management', 'export-worker']) {
+for (const module of ['db', 'core', 'security', 'documents', 'conversion', 'management', 'export-worker', 'version-content']) {
   await import(pathToFileURL(path.join(appRoot, 'src', 'lib', module + '.mjs')).href);
 }
 const canvas = await import(pathToFileURL(require.resolve('@napi-rs/canvas')).href);

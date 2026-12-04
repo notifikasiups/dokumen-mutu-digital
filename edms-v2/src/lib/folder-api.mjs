@@ -5,13 +5,12 @@ import {id,fail,editable} from './core.mjs';
 import {audit,requireEditor} from './security.mjs';
 import {uuid} from './management.mjs';
 import {ensureFolderLocation,folderPathHash,validateFolderName} from './folder-tree.mjs';
-import {departmentCode,departmentLabels,departmentAliases,departmentsMatch} from './document-classification.mjs';
+import {departmentCode,departmentLabels,editsAllDepartments,departmentsMatch} from './document-classification.mjs';
 import {requireMaster} from './masters.mjs';
 
 function canManageFolder(user,folder){
- return user.role==='Super user'||(user.role==='Editor'&&!!folder.department&&departmentsMatch(user.bidang,folder.department));
+ return editable(user,folder);
 }
-function canViewFolder(user,folder){return user.role!=='Editor'||!!folder.department&&departmentsMatch(user.bidang,folder.department);}
 function mapFolder(row,user){
  return {id:row.id,parentId:row.parent_id,category:row.category,relativePath:row.relative_path,name:row.name,
   department:row.department,updatedAt:row.updated_at,canManage:canManageFolder(user,row)};
@@ -20,14 +19,15 @@ function mapDocument(row,user){
  const document={id:row.id,code:row.code,title:row.title,department:row.department,kind:row.kind,category:row.category,
   activeVersion:Number(row.active_version),lockVersion:Number(row.lock_version),status:row.status,updatedAt:row.updated_at,
   documentDate:row.document_date||null,dateStatus:row.date_status||'missing',
-  formats:row.formats||'',canEdit:editable(user,row),canReview:editable(user,row),
+  revision:row.revision??null,formats:row.formats||'',canEdit:editable(user,row),canReview:editable(user,row),
   lastReviewedByName:row.last_reviewed_by_name||null,reviewedVersion:row.last_reviewed_version==null?null:Number(row.last_reviewed_version),
   ...reviewFields(row)};
  return document;
 }
 const activeDocs=`SELECT d.*,
+ (SELECT revision FROM v2_versions WHERE document_id=d.id AND number=d.active_version) revision,
  review_user.full_name last_reviewed_by_name,${reviewColumns},
- (SELECT GROUP_CONCAT(DISTINCT f.extension ORDER BY f.extension SEPARATOR ',') FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version AND f.origin='original') formats
+ (SELECT GROUP_CONCAT(DISTINCT f.extension ORDER BY f.extension SEPARATOR ',') FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version) formats
  FROM v2_documents d LEFT JOIN users review_user ON review_user.id=d.last_reviewed_by`;
 
 async function folderById(folderId,c=null,{lock=false}={}){
@@ -46,27 +46,25 @@ async function breadcrumb(folderId){
 function folderPath(row){return row.relative_path?row.category+'/'+row.relative_path:row.category;}
 async function catalog(user){
  const folders=await query('SELECT * FROM v2_folder_nodes WHERE is_deleted=0 ORDER BY category,relative_path,name');
- return folders.filter(row=>canViewFolder(user,row)).map(row=>({...mapFolder(row,user),path:folderPath(row)}));
+ return folders.map(row=>({...mapFolder(row,user),path:folderPath(row)}));
 }
 async function listDocuments(folderId,user){
  let sql=activeDocs+" LEFT JOIN v2_document_folders df ON df.document_id=d.id WHERE d.status='Aktif'";
  const args=[];
  if(folderId){sql+=' AND df.folder_id=?';args.push(folderId);}
  else sql+=" AND df.document_id IS NULL AND d.category=''";
- if(user.role==='Editor'){const aliases=departmentAliases(user.bidang);sql+=' AND d.department IN ('+aliases.map(()=>'?').join(',')+')';args.push(...aliases);}
  sql+=' ORDER BY d.updated_at DESC,d.title LIMIT 500';
  return (await query(sql,args)).map(row=>mapDocument(row,user));
 }
 async function attachmentGroups(folderId,user){
  const root=await folderById(folderId);
- if(!root||root.is_deleted||!canViewFolder(user,root))fail('Lokasi dokumen tidak ditemukan',404);
+ if(!root||root.is_deleted)fail('Lokasi dokumen tidak ditemukan',404);
  const attachments=await query("SELECT * FROM v2_folder_nodes WHERE parent_id=? AND is_deleted=0 AND LOWER(name)='lampiran' ORDER BY name",[root.id]);
  const groups=[];
- for(const folder of attachments.filter(row=>canViewFolder(user,row))){
-  let sql=activeDocs.replace('SELECT d.*','SELECT d.*,n.category folder_category,n.relative_path folder_relative_path')+
+ for(const folder of attachments){
+  const sql=activeDocs.replace('SELECT d.*','SELECT d.*,n.category folder_category,n.relative_path folder_relative_path')+
    " JOIN v2_document_folders df ON df.document_id=d.id JOIN v2_folder_nodes n ON n.id=df.folder_id WHERE d.status='Aktif' AND n.category=? AND n.is_deleted=0 AND (n.id=? OR LEFT(n.relative_path,CHAR_LENGTH(?)+1)=CONCAT(?,'/'))";
   const args=[folder.category,folder.id,folder.relative_path,folder.relative_path];
-  if(user.role==='Editor'){const aliases=departmentAliases(user.bidang);sql+=' AND d.department IN ('+aliases.map(()=>'?').join(',')+')';args.push(...aliases);}
   const records=await query(sql+' ORDER BY d.title,d.id LIMIT 500',args);
   const mapped=records.map(row=>({...mapDocument(row,user),folderPath:folderPath({category:row.folder_category,relative_path:row.folder_relative_path})}));
   groups.push({folder:{...mapFolder(folder,user),path:folderPath(folder)},documents:mapped});
@@ -75,20 +73,18 @@ async function attachmentGroups(folderId,user){
 }
 async function browse(folderId,user){
  if(!folderId){
-  let folders=await query('SELECT * FROM v2_folder_nodes WHERE parent_id IS NULL AND is_deleted=0 ORDER BY name');
-  folders=folders.filter(row=>canViewFolder(user,row));
+  const folders=await query('SELECT * FROM v2_folder_nodes WHERE parent_id IS NULL AND is_deleted=0 ORDER BY name');
   return {folder:null,breadcrumb:[],folders:folders.map(row=>mapFolder(row,user)),documents:await listDocuments(null,user)};
  }
  const folder=await folderById(folderId);
- if(!folder||folder.is_deleted||!canViewFolder(user,folder))fail('Folder tidak ditemukan',404);
- let children=await query('SELECT * FROM v2_folder_nodes WHERE parent_id=? AND is_deleted=0 ORDER BY name',[folder.id]);
- children=children.filter(row=>canViewFolder(user,row));
+ if(!folder||folder.is_deleted)fail('Folder tidak ditemukan',404);
+ const children=await query('SELECT * FROM v2_folder_nodes WHERE parent_id=? AND is_deleted=0 ORDER BY name',[folder.id]);
  return {folder:mapFolder(folder,user),breadcrumb:await breadcrumb(folder.id),folders:children.map(row=>mapFolder(row,user)),documents:await listDocuments(folder.id,user)};
 }
 async function searchDocuments(value,user,category,folderId){
  const term='%'+value.trim()+'%';
  const searchSql=activeDocs.replace(' FROM v2_documents d',',df.folder_id,f.category folder_category,f.relative_path folder_relative_path FROM v2_documents d');
- const args=[];let scope='';if(user.role==='Editor'){const aliases=departmentAliases(user.bidang);scope=' AND d.department IN ('+aliases.map(()=>'?').join(',')+')';args.push(...aliases);}
+ const args=[];let scope='';
  if(category){
   if(category!=='Sertifikasi'&&!isPolicySection(category))return [];
   const {explicit,legacy}=categoryRoots(await catalog(user),category);
@@ -103,7 +99,7 @@ async function searchDocuments(value,user,category,folderId){
  }
  if(folderId){
   const folder=await folderById(uuid(folderId));
-  if(!folder||folder.is_deleted||!canViewFolder(user,folder))return [];
+  if(!folder||folder.is_deleted)return [];
   scope+=" AND f.category=? AND f.is_deleted=0 AND (f.id=? OR ?='' OR LEFT(f.relative_path,CHAR_LENGTH(?)+1)=CONCAT(?,'/'))";
   args.push(folder.category,folder.id,folder.relative_path,folder.relative_path,folder.relative_path);
  }
@@ -155,12 +151,12 @@ export async function manageFolders(req,segments,user,json,response){
     if(!parent||parent.is_deleted)fail('Folder tujuan tidak tersedia',404);
     if(!canManageFolder(user,parent))fail('Tidak berhak mengelola folder tujuan',403);
     category=parent.category;relativePath=parent.relative_path?parent.relative_path+'/'+name:name;department=parent.department;
-   }else if(user.role==='Editor')department=user.bidang;
+   }else if(!editsAllDepartments(user))department=user.bidang;
    else if(department&&typeof department==='string')department=department.trim();
    else{const code=departmentCode(name);department=code?departmentLabels[code]:null;}
    const code=departmentCode(name);if(code)department=departmentLabels[code];
-   if(user.role==='Super user'&&!department)fail('Pilih bidang untuk kategori akar');
-   if(user.role==='Editor'&&!departmentsMatch(department,user.bidang))fail('Folder berada di luar bidang akun Anda',403);
+   if(editsAllDepartments(user)&&!department)fail('Pilih bidang untuk kategori akar');
+   if(!editable(user,{department}))fail('Folder berada di luar bidang akun Anda',403);
    if(department)await requireMaster('department',department,(sql,args)=>rows(c,sql,args));
    const created=await ensureFolderLocation(c,{category,relativePath,department},user,req);
    return {ok:true,id:created.folderId};
@@ -202,7 +198,13 @@ export async function manageFolders(req,segments,user,json,response){
    let newRootRelative=targetParent?(targetParent.relative_path?targetParent.relative_path+'/'+newName:newName):'';
    const inferredCode=departmentCode(newCategory);
    const newDepartment=targetParent?.department||(inferredCode?departmentLabels[inferredCode]:source.department);
-   if(user.role==='Editor'&&(!newDepartment||!departmentsMatch(user.bidang,newDepartment)))fail('Folder tidak dapat dipindahkan ke bidang lain',403);
+   if(!editable(user,{department:newDepartment}))fail('Folder tidak dapat dipindahkan ke bidang lain',403);
+   if(!editsAllDepartments(user)){
+    if(subtree.some(row=>!canManageFolder(user,row)))fail('Subfolder berada di luar bidang akun Anda',403);
+    const ids=[...subtreeIds];
+    const docs=await rows(c,'SELECT d.department FROM v2_documents d JOIN v2_document_folders df ON df.document_id=d.id WHERE df.folder_id IN ('+ids.map(()=>'?').join(',')+') FOR UPDATE',ids);
+    if(docs.some(doc=>!editable(user,doc)))fail('Dokumen dalam folder berada di luar bidang akun Anda',403);
+   }
    const updates=[];
    for(const row of subtree){
     const suffix=row.id===source.id?'':row.relative_path.slice(source.relative_path.length).replace(/^\//,'');

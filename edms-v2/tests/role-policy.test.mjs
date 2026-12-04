@@ -16,3 +16,17 @@ test('legacy roles migrate deterministically without promoting read-only account
  assert.equal(roleTarget('Admin Sistem'),'Super user');assert.equal(roleTarget('Penyusun Dokumen'),'Editor');
  assert.throws(()=>roleTarget('unrecognized'));
 });
+test('Editor BMK dan alias resminya dapat mengubah dokumen di semua bidang',()=>{
+ for(const bidang of ['BMK','Bidang Mutu dan Kinerja','Bidang Pengendalian Mutu, Kinerja, Keuangan dan Umum']){
+  assert.equal(editable({role:'Editor',bidang},{department:'BST'}),true);
+  assert.equal(editable({role:'Editor',bidang},{department:'Umum'}),true);
+  assert.equal(editable({role:'Viewer',bidang},{department:'BST'}),false);
+ }
+});
+test('penghapusan melindungi diri sendiri dan Super user aktif terakhir',async()=>{
+ const {validateAccountDeletion}=await import('../src/lib/management.mjs');
+ assert.equal(typeof validateAccountDeletion,'function');
+ assert.throws(()=>validateAccountDeletion(1,1,true,2),/sendiri/);
+ assert.throws(()=>validateAccountDeletion(1,2,true,1),/Admin aktif/);
+ assert.doesNotThrow(()=>validateAccountDeletion(1,2,false,1));
+});

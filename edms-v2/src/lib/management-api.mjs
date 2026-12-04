@@ -1,3 +1,4 @@
+import {editsAllDepartments,departmentAliases} from './document-classification.mjs';
 import {createReadStream} from 'node:fs';
 import fs from 'node:fs/promises';
 import {Readable} from 'node:stream';
@@ -17,7 +18,7 @@ export async function management(req,segments,user,json,response){
   fail('Metode master tidak didukung',405);
  }
  if(area==='register'&&method==='GET')return response(await register(url,user));
- if(area==='users'){if(!['GET','POST','PATCH'].includes(method)||method==='POST'&&key||method==='PATCH'&&!key)fail('Metode tidak didukung',405);return response(await manageUsers(method,key,method==='GET'?{}:await json(req),user,req));}
+ if(area==='users'){if(!['GET','POST','PATCH','DELETE'].includes(method)||['GET','POST'].includes(method)&&key||['PATCH','DELETE'].includes(method)&&!key)fail('Metode tidak didukung',405);return response(await manageUsers(method,key,['GET','DELETE'].includes(method)?{}:await json(req),user,req));}
  if(area==='document-actions'&&method==='POST'){
   requireEditor(user);const data=await json(req),selection=targets(data);if(!['metadata','trash','archive','unarchive','untrash','restore-version','permanent-delete'].includes(data.action))fail('Aksi tidak valid');
   if(data.action==='permanent-delete'){admin(user);if(selection.length>20)fail('Hapus permanen maksimal 20 dokumen per tindakan');await rate(req,'permanent-delete:'+user.id,6);}
@@ -26,7 +27,7 @@ export async function management(req,segments,user,json,response){
  }
  if(area==='duplicates'&&method==='GET'){
   requireEditor(user);const page=Math.max(1,Math.trunc(Number(url.searchParams.get('page')))||1);const mode=url.searchParams.get('mode')||'hash';if(!['hash','title'].includes(mode))fail('Jenis pemeriksaan tidak valid');
-  const args=[],permission=user.role==='Super user'?'':(args.push(user.bidang||''),' AND d.department=?');
+  const args=editsAllDepartments(user)?[]:departmentAliases(user.bidang),permission=args.length?' AND d.department IN ('+args.map(()=>'?').join(',')+')':'';
   // Only compare original files of current, non-trashed documents. Historical copies are not duplicates.
   const base=" FROM v2_documents d JOIN v2_versions v ON v.document_id=d.id AND v.number=d.active_version JOIN v2_files f ON f.version_id=v.id AND f.origin='original' WHERE d.status<>'Sampah'"+permission;
   const group=mode==='hash'?'f.sha256':'LOWER(TRIM(d.title))';
