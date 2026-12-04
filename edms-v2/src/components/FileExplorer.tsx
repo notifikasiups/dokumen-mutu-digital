@@ -168,7 +168,7 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
  const renderDocumentList=(items:DocumentRow[],searchMode=false,labels?:Map<string,{number:string;title:string}>)=>items.length>0&&(
   <>
    {!policy&&<div className={s.recordsHeader} aria-hidden="true"><span>Dokumen &amp; Nomor Mutu</span><span>Revisi</span><span>Tgl Pengesahan</span><span>Status Review</span><span style={{textAlign:'right'}}>Tindakan</span></div>}
-   <ul className={s.records} aria-label="Daftar dokumen">
+   <ul className={`${s.records} ${policy?s.policyRecords:''}`} aria-label="Daftar dokumen">
     {items.map((doc,index)=>{
      const attachment=labels?.get(doc.id);
      const isLampiranKind=doc.kind.toLocaleLowerCase('id')==='lampiran';
@@ -177,15 +177,19 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
      const title=resolvedAttachment?.title||documentDisplayTitle(doc.title);
      const qualityNumber=resolvedAttachment?'Lampiran '+resolvedAttachment.number:isGeneratedCode(doc.code)?'Belum tercatat':doc.code;
      const formattedApproval=doc.documentDate?displayDate(doc.documentDate):'Belum tercatat';
-     const formatBadges=(doc.formats||'').split(',').filter(Boolean).map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat';
+     const formatList=(doc.formats||'').split(',').filter(Boolean);
+     const formatBadges=formatList.map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat';
      const meta=<div className={s.recordMeta}><span>Nomor mutu · {qualityNumber}</span><span className={w.srOnly}>Revisi · {doc.revision??'Belum tercatat'}</span><span className={w.srOnly}>Tanggal pengesahan · {doc.documentDate?displayDate(doc.documentDate):'Belum tercatat'}</span></div>;
      return <li key={doc.id} className={s.record}>
-     {policy?<details className={s.policyDocument}><summary><span><span className={s.ordinal}>{index+1}.</span> {title}</span><span className={s.policyChevron} aria-hidden="true">▾</span></summary>
+     {policy?<details className={s.policyDocument}><summary><div className={s.policySummaryMain}><div className={s.policyTitleRow}><span className={s.ordinal}>{index+1}.</span><span className={s.policyTitle}>{title}</span></div><div className={s.policySubMeta}><span className={s.policyCodeChip}>{qualityNumber}</span><span className={s.revisionBadge}>Rev {doc.revision??'00'}</span><span className={s.policyDateText}>Disahkan {formattedApproval}</span>{formatList.map(ext=><span key={ext} className={w.docFormatPill} data-ext={ext}>{ext}</span>)}</div></div><span className={s.policyChevronBox} aria-hidden="true"><svg className={s.policyChevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
       <div className={s.policyInfoBox}>
-       <p>Versi aktif {doc.activeVersion} · Revisi {doc.revision??'belum tercatat'}{doc.documentDate?' · Disahkan '+displayDate(doc.documentDate):''}</p>
-       <p>Format tersedia · {formatBadges}</p>
-       {meta}
-       <div className={s.policyFormatRow}><button className={w.primary} onClick={()=>open(doc.id)}>Buka dokumen &amp; unduh Word / PDF</button></div>
+       <div className={s.policyMetaGrid}>
+        <div><span>Nomor Dokumen</span><strong>{qualityNumber}</strong></div>
+        <div><span>Versi &amp; Revisi</span><strong>Versi {doc.activeVersion} · Rev {doc.revision??'00'}</strong></div>
+        <div><span>Tanggal Pengesahan</span><strong>{formattedApproval}</strong></div>
+        <div><span>Format Tersedia</span><strong>{formatBadges}</strong></div>
+       </div>
+       <div className={s.policyFormatRow}><button type="button" className={w.primary} onClick={()=>open(doc.id)}>Buka &amp; Unduh Dokumen</button></div>
       </div>
      </details>:<>
       <div className={s.recordIdentity}>{!resolvedAttachment&&<span className={s.ordinal}>{index+1}.</span>}
@@ -200,7 +204,7 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
       <div className={s.recordActions}>
       {doc.reviewDue&&doc.canReview&&<button type="button" className={s.markReview} disabled={reviewing===doc.id}
        aria-label={'Tandai direview: '+doc.title} onClick={()=>markReviewed(doc)}><IconCheck size={15}/>{reviewing===doc.id?'Menyimpan…':'Tandai direview'}</button>}
-      <button type="button" className={w.secondary} aria-label={'Opsi dokumen '+doc.title} onClick={()=>setManagedDocument(doc)}>Detail</button>
+      <button type="button" className={w.secondary} aria-label={'Opsi dokumen '+doc.title} onClick={()=>setManagedDocument(doc)}>{policy?'Kelola':'Detail'}</button>
      </div>
     </li>;})}
    </ul>
