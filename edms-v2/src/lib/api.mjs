@@ -56,9 +56,15 @@ export async function handle(req,segments){try{
   const byKind=await query("SELECT kind label,COUNT(*) total FROM v2_documents WHERE status='Aktif' GROUP BY kind ORDER BY total DESC");
   const byDepartment=await query("SELECT department label,COUNT(*) total FROM v2_documents WHERE status='Aktif' GROUP BY department ORDER BY total DESC");
   const byFormat=await query("SELECT f.extension ext,COUNT(DISTINCT d.id) total FROM v2_documents d JOIN v2_versions v ON v.document_id=d.id AND v.number=d.active_version JOIN v2_files f ON f.version_id=v.id WHERE d.status='Aktif' GROUP BY f.extension ORDER BY total DESC");
-  const byPillar=await query("SELECT pillar code,COUNT(*) total FROM (SELECT CASE WHEN category LIKE '0. MM%' OR category LIKE '%/0. MM%' OR category LIKE '%Dokumen Wajib%' THEN 'MM' WHEN category LIKE '1. BMK%' OR category LIKE '%BMK%' THEN 'BMK' WHEN category LIKE '2. BMA%' OR category LIKE '%BMA%' THEN 'BMA' WHEN category LIKE '3. BST%' OR category LIKE '%BST%' THEN 'BST' ELSE 'OTHER' END pillar FROM v2_documents WHERE status='Aktif') p GROUP BY pillar");
+  const byPillar=await query("SELECT pillar code,COUNT(*) total,SUM(due) reviewDue FROM (SELECT CASE WHEN d.category LIKE '0. MM%' OR d.category LIKE '%/0. MM%' OR d.category LIKE '%Dokumen Wajib%' THEN 'MM' WHEN d.category LIKE '1. BMK%' OR d.category LIKE '%BMK%' THEN 'BMK' WHEN d.category LIKE '2. BMA%' OR d.category LIKE '%BMA%' THEN 'BMA' WHEN d.category LIKE '3. BST%' OR d.category LIKE '%BST%' THEN 'BST' ELSE 'OTHER' END pillar,CASE WHEN ("+reviewStatusSql+") <> 'current' THEN 1 ELSE 0 END due FROM v2_documents d WHERE d.status='Aktif') p GROUP BY pillar");
+  const pillarFolderRows=await query("SELECT id,name,relative_path relativePath,category FROM v2_folder_nodes WHERE is_deleted=0 AND (name LIKE '0. MM%' OR name LIKE '1. BMK%' OR name LIKE '2. BMA%' OR name LIKE '3. BST%') ORDER BY LENGTH(relative_path),name");
+  const pillarFolders={};
+  for(const row of pillarFolderRows){
+   const key=/^0\.\s*MM\b/i.test(row.name)?'MM':/^1\.\s*BMK\b/i.test(row.name)?'BMK':/^2\.\s*BMA\b/i.test(row.name)?'BMA':/^3\.\s*BST\b/i.test(row.name)?'BST':'';
+   if(key&&!pillarFolders[key])pillarFolders[key]=row.id;
+  }
   const recentAudit=await query('SELECT id,actor_name actorName,action,document_id documentId,created_at createdAt FROM v2_audit'+(user.role==='Super user'?'':' WHERE actor_id=?')+' ORDER BY id DESC LIMIT 5',user.role==='Super user'?[]:[user.id]);
-  return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,recentAudit});
+  return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,pillarFolders,recentAudit});
  }
  if(area==='documents'){
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));

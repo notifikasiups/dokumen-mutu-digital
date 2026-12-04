@@ -35,7 +35,7 @@ function ReviewStatus({document:doc}:{document:DocumentRow}){
   {doc.reviewDue&&!doc.canReview&&<small>Menunggu review Editor atau Super user.</small>}
  </div>;
 }
-export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload}:{user:User;open:(id:string)=>void;initialCategory?:string;onAll:()=>void;onUpload?:()=>void;canUpload:boolean}){
+export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,onUpload,canUpload}:{user:User;open:(id:string)=>void;initialCategory?:string;initialFolderId?:string|null;onAll:()=>void;onUpload?:()=>void;canUpload:boolean}){
  const policy=isPolicySection(initialCategory);
  const [filtersOpen,setFiltersOpen]=useState(false);
  const [current,setCurrent]=useState<string|null>(null),[view,setView]=useState<{folder:Folder|null;breadcrumb:Folder[];folders:Folder[];documents:DocumentRow[]}>({folder:null,breadcrumb:[],folders:[],documents:[]}),[attachmentGroups,setAttachmentGroups]=useState<AttachmentGroup[]>([]);
@@ -57,11 +57,12 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
    const roots=initialCategory?categoryRoots(folders,initialCategory):null;
    let target=folderId;
    if(category){
+    const explicitTarget=initialFolderId?folders.find(f=>f.id===initialFolderId):null;
     const remembered=folders.find(f=>f.id===history.state?.registerFolder);
     const allowed=roots?.explicit?[roots.explicit]:roots?.legacy;
     const groupIndex=category==='Sertifikasi'&&roots?.explicit
      ?folders.find(folder=>folder.parentId===roots.explicit!.id&&folder.name.trim().toLocaleLowerCase('id')==='kelompok dokumen'):null;
-    target=remembered&&(!allowed||allowed.some(root=>root.id===remembered.id||(root.category===remembered.category&&(!root.relativePath||remembered.relativePath.startsWith(root.relativePath+'/')))))?remembered.id:groupIndex?.id||roots?.explicit?.id||null;
+    target=explicitTarget?explicitTarget.id:remembered&&(!allowed||allowed.some(root=>root.id===remembered.id||(root.category===remembered.category&&(!root.relativePath||remembered.relativePath.startsWith(root.relativePath+'/')))))?remembered.id:groupIndex?.id||roots?.explicit?.id||null;
     previousFolder.current=target;setCurrent(target);
    }
    setMissingCategory(roots&&!roots.explicit&&!roots.legacy.length?initialCategory||'':'');
@@ -76,7 +77,7 @@ export function FileExplorer({user,open,initialCategory,onAll,onUpload,canUpload
    history.replaceState({...history.state,registerFolder:target},'');
   }catch(e:any){if(run===generation.current)setError(e.message);}
   finally{if(run===generation.current)setLoading(false);}
- },[current,initialCategory,policy]);
+ },[current,initialCategory,initialFolderId,policy]);
  useEffect(()=>{
   if(previousFolder.current===current)return;
   const first=previousFolder.current===undefined;
