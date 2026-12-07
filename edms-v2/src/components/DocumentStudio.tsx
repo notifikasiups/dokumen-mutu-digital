@@ -362,11 +362,6 @@ export function PdfSignatureStudio({
   );
 }
 
-type DocxParagraph = {index: number; text: string; style: string; align?: string; bold?: boolean};
-type DocxBlock =
-  | {type: 'paragraph'; index: number}
-  | {type: 'table'; rows: {cells: {pIndices: number[]}[]}[]};
-
 export function DocxWebEditor({
   fileId,
   fileName,
@@ -380,180 +375,81 @@ export function DocxWebEditor({
   onSaved: () => void;
   onClose: () => void;
 }) {
-  const [paragraphs, setParagraphs] = useState<DocxParagraph[]>([]);
-  const [originalTexts, setOriginalTexts] = useState<string[]>([]);
-  const [blocks, setBlocks] = useState<DocxBlock[]>([]);
-  const [hideEmpty, setHideEmpty] = useState(true);
-  const [findText, setFindText] = useState('');
   const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(doc.revision || '0');
-  const [summary, setSummary] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const editorRef = useRef<any>(null);
 
-  const loadContent = () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError('');
-    fetch(`/api/v2/files/${fileId}/docx-content`)
+
+    fetch(`/api/v2/files/${fileId}/onlyoffice-config`)
       .then(async r => {
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'Gagal membaca isi Word');
-        const list: DocxParagraph[] = d.paragraphs || [];
-        setParagraphs(list);
-        setOriginalTexts(list.map(p => p.text));
-        setBlocks(d.blocks || list.map(p => ({type: 'paragraph' as const, index: p.index})));
-        if (d.revision) setRevision(d.revision);
+        if (!r.ok) throw new Error(d.error || 'Gagal memuat konfigurasi OnlyOffice');
+        if (!d.enabled) throw new Error(d.error || 'OnlyOffice Document Server belum aktif.');
+        return d;
       })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  };
+      .then(d => new Promise<void>((resolve, reject) => {
+        const scriptId = 'onlyoffice-api-js';
+        const mountEditor = () => {
+          if (!active) return resolve();
+          const DocsAPI = (window as any).DocsAPI;
+          if (!DocsAPI?.DocEditor) {
+            return reject(new Error('Skrip OnlyOffice tidak dapat dimuat dari ' + d.documentServerUrl));
+          }
+          try { editorRef.current?.destroyEditor?.(); } catch {}
+          editorRef.current = new DocsAPI.DocEditor('onlyoffice-editor-root', {
+            ...d.config,
+            token: d.token,
+            width: '100%',
+            height: '100%'
+          });
+          resolve();
+        };
+        const existing = document.getElementById(scriptId) as HTMLScriptElement | null;
+        if (existing && (window as any).DocsAPI?.DocEditor) {
+          mountEditor();
+          return;
+        }
+        const script = existing || document.createElement('script');
+        script.id = scriptId;
+        script.src = `${d.documentServerUrl}/web-apps/apps/api/documents/api.js`;
+        script.async = true;
+        script.onload = () => mountEditor();
+        script.onerror = () => reject(new Error(`Tidak dapat terhubung ke OnlyOffice Document Server di ${d.documentServerUrl}. Pastikan container OnlyOffice sedang berjalan.`));
+        if (!existing) document.head.appendChild(script);
+      }))
+      .catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
 
-  useEffect(() => { loadContent(); }, [fileId]);
-
-  const changedCount = paragraphs.reduce((n, p, i) => n + (p.text !== originalTexts[i] ? 1 : 0), 0);
-  const updateParagraph = (idx: number, val: string) => {
-    setParagraphs(prev => prev.map((item, i) => (i === idx ? {...item, text: val} : item)));
-  };
-  const queryLower = findText.trim().toLowerCase();
-
-  async function saveChanges(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const r = await fetch(`/api/v2/files/${fileId}/docx-save`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          paragraphs,
-          revision,
-          summary: summary.trim() || 'Perubahan isi dokumen Word langsung di aplikasi',
-          expectedVersion: doc.activeVersion,
-          expectedLockVersion: doc.lockVersion
-        })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Gagal menyimpan dokumen Word');
-      onSaved();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+    return () => {
+      active = false;
+      try { editorRef.current?.destroyEditor?.(); } catch {}
+      editorRef.current = null;
+    };
+  }, [fileId]);
 
   return (
-    <section className={s.studio} aria-label="Editor dokumen Word di web">
+    <section className={s.studio} aria-label="Editor Dokumen Office Web (OnlyOffice)">
       <div className={s.studioHead}>
         <div>
-          <h3>Editor Dokumen Word · {fileName}</h3>
-          <p>Klik langsung teks atau sel tabel pada lembar dokumen A4 di bawah untuk mengedit. Format asli, kop surat, dan gaya Word tetap dipertahankan saat disimpan sebagai versi baru.</p>
+          <h3>Editor Office Web · {fileName}</h3>
+          <p>Edit langsung seperti Microsoft Word/Excel. Tekan <strong>Simpan (Ctrl+S)</strong> di dalam editor untuk menerbitkan versi aktif baru ke Histori Revisi, lalu klik <strong>Selesai &amp; Muat Ulang</strong>.</p>
         </div>
         <div style={{display: 'flex', gap: 8}}>
-          <button type="button" className={w.secondary} onClick={loadContent} disabled={busy || loading}><IconRefresh size={15} />Reset</button>
-          <button type="button" className={w.secondary} onClick={onClose} disabled={busy}>Tutup</button>
+          <button type="button" className={w.primary} onClick={onSaved}><IconCheck size={15} />Selesai &amp; Muat Ulang</button>
+          <button type="button" className={w.secondary} onClick={onClose}>Tutup</button>
         </div>
       </div>
 
       {error && <div role="alert" className={w.error}>{error}</div>}
+      {loading && <p role="status" className={w.empty}>Menghubungkan ke OnlyOffice Document Server…</p>}
 
-      {loading ? (
-        <p role="status" className={w.empty}>Membuka tata letak dokumen Word…</p>
-      ) : (
-        <form onSubmit={saveChanges}>
-          <div className={s.wordToolbar}>
-            <input
-              type="search"
-              className={s.wordSearch}
-              placeholder="Cari teks di dalam dokumen…"
-              value={findText}
-              onChange={e => setFindText(e.target.value)}
-            />
-            <label className={s.wordToggle}>
-              <input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.target.checked)} />
-              Sembunyikan baris kosong
-            </label>
-            <span className={s.wordStatus}>
-              {changedCount > 0 ? `${changedCount} bagian diubah` : 'Belum ada perubahan'}
-            </span>
-          </div>
-
-          <div className={s.wordDesk}>
-            <div className={s.wordSheet}>
-              {blocks.map((block, bIdx) => {
-                if (block.type === 'paragraph') {
-                  const p = paragraphs[block.index];
-                  if (!p) return null;
-                  const isEmpty = !p.text.trim();
-                  if (hideEmpty && isEmpty && p.text === originalTexts[p.index]) return null;
-                  const isChanged = p.text !== originalTexts[p.index];
-                  const isMatch = !!queryLower && p.text.toLowerCase().includes(queryLower);
-                  return (
-                    <textarea
-                      key={`p-${p.index}`}
-                      className={`${s.wordPara} ${p.style === 'h1' ? s.wordH1 : p.style === 'h2' ? s.wordH2 : ''} ${p.bold ? s.wordBold : ''} ${isChanged ? s.wordChanged : ''} ${isMatch ? s.wordMatch : ''}`}
-                      style={{textAlign: (p.align as any) || 'left'}}
-                      value={p.text}
-                      rows={Math.max(1, Math.min(8, Math.ceil((p.text.length || 1) / 86) + (p.text.match(/\n/g)?.length || 0)))}
-                      onChange={e => updateParagraph(p.index, e.target.value)}
-                      placeholder="Ketik isi paragraf…"
-                    />
-                  );
-                }
-
-                return (
-                  <div key={`t-${bIdx}`} className={s.wordTableWrap}>
-                    <table className={s.wordTable}>
-                      <tbody>
-                        {block.rows.map((row, rIdx) => (
-                          <tr key={rIdx}>
-                            {row.cells.map((cell, cIdx) => (
-                              <td key={cIdx}>
-                                {cell.pIndices.map(pIdx => {
-                                  const p = paragraphs[pIdx];
-                                  if (!p) return null;
-                                  const isChanged = p.text !== originalTexts[pIdx];
-                                  const isMatch = !!queryLower && p.text.toLowerCase().includes(queryLower);
-                                  if (hideEmpty && !p.text.trim() && cell.pIndices.length > 1 && p.text === originalTexts[pIdx]) return null;
-                                  return (
-                                    <textarea
-                                      key={pIdx}
-                                      className={`${s.wordCellInput} ${p.bold ? s.wordBold : ''} ${isChanged ? s.wordChanged : ''} ${isMatch ? s.wordMatch : ''}`}
-                                      style={{textAlign: (p.align as any) || 'left'}}
-                                      value={p.text}
-                                      rows={Math.max(1, Math.min(6, Math.ceil((p.text.length || 1) / 36) + (p.text.match(/\n/g)?.length || 0)))}
-                                      onChange={e => updateParagraph(pIdx, e.target.value)}
-                                    />
-                                  );
-                                })}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className={s.saveBar}>
-            <label>
-              Nomor Revisi Resmi
-              <input value={revision} onChange={e => setRevision(e.target.value)} required maxLength={40} />
-            </label>
-            <label>
-              Ringkasan Perubahan (Wajib untuk Histori Revisi)
-              <input value={summary} onChange={e => setSummary(e.target.value)} required maxLength={2000} placeholder="Jelaskan kalimat/bagian yang diperbaiki…" />
-            </label>
-            <button type="submit" className={w.primary} disabled={busy || changedCount === 0}>
-              <IconCheck size={16} />
-              {busy ? 'Menyimpan versi baru…' : 'Simpan ke Versi Baru'}
-            </button>
-          </div>
-        </form>
-      )}
+      <div style={{width: '100%', height: '78vh', minHeight: 620, border: '1px solid var(--line-strong)', borderRadius: 10, overflow: 'hidden', background: '#F1F5F9', display: error ? 'none' : 'block'}}>
+        <div id="onlyoffice-editor-root" style={{width: '100%', height: '100%'}} />
+      </div>
     </section>
   );
 }

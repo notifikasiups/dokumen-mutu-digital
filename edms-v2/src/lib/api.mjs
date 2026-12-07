@@ -19,6 +19,7 @@ import {editsAllDepartments} from './document-classification.mjs';
 import {listDocumentMap,updateDocumentMap,readRegisteredDocumentDate} from './document-map.mjs';
 import {markDocumentReviewed,resetDocumentReview,scheduleDocumentReview} from './document-review.mjs';
 import {getPdfPagePreview,applyPdfSignature,readDocxEditableContent,saveDocxEditableContent} from './document-editor.mjs';
+import {getOnlyOfficeConfig,handleOnlyOfficePublic} from './onlyoffice.mjs';
 import {zohoWebhook,zohoForms} from './zoho.mjs';
 const MAX_CHUNK=4*1024*1024;
 async function body(req,max=32768){const reader=req.body?.getReader();if(!reader)return Buffer.alloc(0);let size=0;const chunks=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>max){await reader.cancel();fail('Payload terlalu besar',413);}chunks.push(value);}return Buffer.concat(chunks);}
@@ -30,6 +31,7 @@ export async function handle(req,segments){try{
  const method=req.method,url=new URL(req.url),[area,key,operation]=segments;
  // Webhook Zoho datang dari server Zoho (tanpa Origin/sesi); dilindungi kunci per form.
  const hook=await zohoWebhook(req,segments,{body,response});if(hook)return hook;
+ const ooPublic=await handleOnlyOfficePublic(req,segments,{json,response});if(ooPublic)return ooPublic;
  if(method!=='GET'&&method!=='HEAD')origin(req);
  if(area==='health'&&method==='GET'){try{await query('SELECT 1');await ensure();return response({ok:true,version:'2.1.11',database:true});}catch{return response({ok:false,error:'Database atau storage belum siap'},503);}}
  if(area==='login'&&method==='POST'){
@@ -136,6 +138,10 @@ export async function handle(req,segments){try{
    await rate(req,'sign:'+user.id,30);
    const data=JSON.parse((await body(req,3*1024*1024)).toString());
    return response(await applyPdfSignature(f.id,data,user,req));
+  }
+  if(method==='GET'&&operation==='onlyoffice-config'){
+   await rate(req,'docx-edit:'+user.id,60);
+   return response(await getOnlyOfficeConfig(f.id,user,req));
   }
   if(method==='GET'&&operation==='docx-content'){
    await rate(req,'docx-edit:'+user.id,60);
