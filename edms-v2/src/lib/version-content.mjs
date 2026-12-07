@@ -104,11 +104,18 @@ async function pdfLocations(data){
  try{
   if((await parser.getInfo()).total>500)tooLarge();
   const info=await parser.getInfo({parsePageInfo:true}),pages=new Map();
+  const textResult=await parser.getText().catch(()=>null);
+  const pageTexts=new Map((textResult?.pages||[]).map(p=>[Number(p.num),String(p.text||'').replace(/\s+/g,' ').trim()]));
   for(const p of info.pages){
-   const scale=Math.min(1,768/Math.max(p.width,p.height));
-   if(!Number.isFinite(scale)||scale<=0)fail('Ukuran halaman PDF tidak valid.',422);
-   const image=await parser.getScreenshot({partial:[p.pageNumber],scale,imageDataUrl:false,imageBuffer:true});
-   pages.set('Halaman '+p.pageNumber,hash(image.pages[0].data));
+   const txt=pageTexts.get(p.pageNumber)||'';
+   if(txt){
+    pages.set('Halaman '+p.pageNumber,{key:hash(txt),text:txt});
+   }else{
+    const scale=Math.min(1,768/Math.max(p.width,p.height));
+    if(!Number.isFinite(scale)||scale<=0)fail('Ukuran halaman PDF tidak valid.',422);
+    const image=await parser.getScreenshot({partial:[p.pageNumber],scale,imageDataUrl:false,imageBuffer:true});
+    pages.set('Halaman '+p.pageNumber,{key:hash(image.pages[0].data),text:'Perubahan visual pada halaman (PDF pindai)'});
+   }
   }
   return pages;
  }finally{await parser.destroy();}
@@ -119,10 +126,11 @@ export async function compareContent(ext,before,after){
  const old=await read(before),current=await read(after),changes=[];let total=0;
  for(const location of new Set([...old.keys(),...current.keys()])){
   const a=old.get(location),b=current.get(location);
-  if(a===b)continue;
+  const keyA=ext==='pdf'?a?.key:a,keyB=ext==='pdf'?b?.key:b;
+  if(keyA===keyB)continue;
   total++;
   if(changes.length<100){
-   const label=value=>value===undefined?null:ext==='pdf'?'Lihat halaman':snippet(value);
+   const label=value=>value===undefined?null:ext==='pdf'?snippet(value.text):snippet(value);
    changes.push({location,before:label(a),after:label(b)});
   }
  }
