@@ -42,6 +42,7 @@ export function PdfSignatureStudio({
   const [box, setBox] = useState({x: 0.62, y: 0.74, w: 0.24, h: 0.09});
   const [revision, setRevision] = useState(doc.revision || '0');
   const [summary, setSummary] = useState('Pembubuhan tanda tangan digital pada dokumen');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -198,6 +199,7 @@ export function PdfSignatureStudio({
           widthRatio: box.w,
           heightRatio: box.h,
           signerName,
+          confirmPassword,
           revision,
           summary,
           expectedVersion: doc.activeVersion,
@@ -346,16 +348,16 @@ export function PdfSignatureStudio({
 
       <form className={s.saveBar} onSubmit={saveSignedPdf}>
         <label>
-          Nomor Revisi Resmi
-          <input value={revision} onChange={e => setRevision(e.target.value)} required maxLength={40} />
+          Konfirmasi Password Akun (Wajib)
+          <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required autoComplete="current-password" placeholder="Masukkan password akun Anda" />
         </label>
         <label>
-          Catatan Riwayat Revisi
+          Catatan Penandatanganan
           <input value={summary} onChange={e => setSummary(e.target.value)} required maxLength={2000} placeholder="Contoh: Pengesahan tanda tangan Manager Unit" />
         </label>
-        <button type="submit" className={w.primary} disabled={busy || loadingPage}>
+        <button type="submit" className={w.primary} disabled={busy || loadingPage || !confirmPassword}>
           <IconCheck size={16} />
-          {busy ? 'Menyimpan versi baru…' : 'Simpan Dokumen Bertanda Tangan'}
+          {busy ? 'Menyimpan salinan bertanda tangan…' : 'Simpan Dokumen Bertanda Tangan'}
         </button>
       </form>
     </section>

@@ -48,7 +48,7 @@ export async function handle(req,segments){try{
  }
  const managed=await management(req,segments,user,json,response);if(managed)return managed;
  const formResult=await zohoForms(req,segments,user,{body,response});if(formResult)return formResult;
- if(area==='me')return response({user,canUpload:editable(user)});
+ if(area==='me')return response({user,canUpload:editable(user),canSign:Boolean(user.canSign)});
  if(area==='logout'&&method==='POST'){await audit(null,user,req,'LOGOUT');const r=response({ok:true});r.cookies.set(cookie(),'',{httpOnly:true,path:'/',maxAge:0});return r;}
  if(area==='stats'&&method==='GET'){
   const [stats]=await query("SELECT COUNT(*) documents,COALESCE(SUM(active_version-1),0) revisions,COUNT(DISTINCT department) departments,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") <> 'current' THEN 1 ELSE 0 END),0) reviewDue,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'current' THEN 1 ELSE 0 END),0) reviewCurrent,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'overdue' THEN 1 ELSE 0 END),0) reviewOverdue,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'version_changed' THEN 1 ELSE 0 END),0) reviewVersionChanged,COALESCE(SUM(CASE WHEN ("+reviewStatusSql+") = 'unreviewed' THEN 1 ELSE 0 END),0) reviewUnreviewed FROM v2_documents d WHERE status='Aktif'");
@@ -68,6 +68,21 @@ export async function handle(req,segments){try{
   const recentAudit=await query('SELECT id,actor_name actorName,action,document_id documentId,created_at createdAt FROM v2_audit'+(user.role==='Super user'?'':' WHERE actor_id=?')+' ORDER BY id DESC LIMIT 5',user.role==='Super user'?[]:[user.id]);
   return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,pillarFolders,recentAudit});
  }
+ if(area==='notifications'&&key==='dispatch'&&method==='POST'){
+  if(user.role!=='Super user')fail('Hanya Super user yang dapat mengirim pengingat notifikasi.',403);
+  const overdueRows=await query("SELECT d.code,d.title,d.department,"+reviewColumns+" FROM v2_documents d WHERE d.status='Aktif' AND ("+reviewStatusSql+")='overdue' ORDER BY review_due_at ASC LIMIT 50");
+  const lines=overdueRows.map((r,i)=>`${i+1}. ${r.code} - ${r.title} (${r.department})`);
+  const message=overdueRows.length?`Pengingat Review Ulang EDMS PLN UP Sertifikasi (${overdueRows.length} dokumen jatuh tempo):\n`+lines.join('\n'):'Tidak ada dokumen yang jatuh tempo review ulang saat ini.';
+  const hookUrl=String(process.env.REVIEW_WEBHOOK_URL||'').trim();
+  let dispatched=false;
+  if(hookUrl&&overdueRows.length){
+   const r=await fetch(hookUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:message,count:overdueRows.length,items:overdueRows.map(r=>({code:r.code,title:r.title,department:r.department}))}),signal:AbortSignal.timeout(10000)});
+   if(!r.ok)fail('Gagal mengirim ke webhook pengingat ('+r.status+')',502);
+   dispatched=true;
+  }
+  await audit(null,user,req,'DISPATCH_REVIEW_REMINDER',null,{count:overdueRows.length,dispatched});
+  return response({ok:true,count:overdueRows.length,dispatched,message});
+ }
  if(area==='notifications'&&method==='GET'){
   const [countRow]=await query("SELECT COUNT(*) total FROM v2_documents d WHERE d.status='Aktif' AND ("+reviewStatusSql+")='overdue'");
   const overdueRows=await query("SELECT d.id,d.code,d.title,d.department,d.category,d.active_version activeVersion,d.review_due_override_utc,review_user.full_name last_reviewed_by_name,f.category folder_category,f.relative_path folder_relative_path,"+reviewColumns+" FROM v2_documents d LEFT JOIN users review_user ON review_user.id=d.last_reviewed_by LEFT JOIN v2_document_folders df ON df.document_id=d.id LEFT JOIN v2_folder_nodes f ON f.id=df.folder_id AND f.is_deleted=0 WHERE d.status='Aktif' AND ("+reviewStatusSql+")='overdue' ORDER BY review_due_at ASC,d.title ASC LIMIT 50");
@@ -75,6 +90,16 @@ export async function handle(req,segments){try{
   return response({total:Number(countRow?.total||0),items});
  }
  if(area==='documents'){
+  if(key==='export-register'&&method==='GET'){
+   const list=await query("SELECT d.code,d.title,d.kind,d.department,d.category,d.active_version activeVersion,d.document_date documentDate,d.updated_at updatedAt,(SELECT v.revision FROM v2_versions v WHERE v.document_id=d.id AND v.number=d.active_version LIMIT 1) revision,"+reviewColumns+" FROM v2_documents d WHERE d.status='Aktif' ORDER BY d.category,d.code,d.title");
+   const esc=v=>'"'+String(v??'').replaceAll('"','""').replace(/^[=+@-]/,"'$&")+'"';
+   const statusLabel=s=>s==='current'?'Sudah direview':s==='overdue'?'Jatuh tempo review':s==='version_changed'?'Versi berubah':'Belum direview';
+   const header=['No','Nomor Mutu','Judul Dokumen','Jenis','Bidang','Kelompok/Kategori','Versi Aktif','Revisi','Tanggal Pengesahan','Status Review','Diperbarui'];
+   const csv='\uFEFF'+[header,...list.map((r,i)=>[i+1,r.code,r.title,r.kind,r.department,r.category,r.activeVersion,r.revision??'00',r.documentDate?String(r.documentDate).slice(0,10):'',statusLabel(r.review_status),r.updatedAt])].map(row=>row.map(esc).join(',')).join('\r\n');
+   await audit(null,user,req,'EXPORT_MASTER_REGISTER',null,{total:list.length});
+   const today=new Date().toISOString().slice(0,10);
+   return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="Daftar-Induk-Dokumen-Mutu-${today}.csv"`,'Cache-Control':'private, no-store'}});
+  }
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
   if(key&&operation==='review-schedule'&&method==='PATCH')return response(await scheduleDocumentReview(key,await json(req),user,req));
   if(key&&operation==='review-reset'&&method==='POST')return response(await resetDocumentReview(key,await json(req),user,req));
@@ -192,7 +217,25 @@ export async function handle(req,segments){try{
   if(operation==='ticket'&&method==='POST'){const data=await json(req);if(f.origin==='converted'&&f.extension==='docx'&&data.acknowledged!==true)fail('Peringatan konversi harus dikonfirmasi',400);await audit(null,user,req,'ACKNOWLEDGE_CONVERSION',f.document_id,{fileId:f.id});return response({ticket:await token({uid:user.id,fileId:f.id},'download','2m')});}
   if(method==='GET'){
    if(f.origin==='converted'&&f.extension==='docx'){try{const p=await verify(url.searchParams.get('ticket')||'','download');if(p.uid!==user.id||p.fileId!==f.id)throw new Error();}catch{fail('Konfirmasi peringatan konversi terlebih dahulu',403);}}
-   const inline=url.searchParams.get('preview')==='1'&&f.extension==='pdf';await audit(null,user,req,inline?'PREVIEW':'DOWNLOAD',f.document_id,{fileId:f.id,version:f.number,origin:f.origin});const stat=await fs.stat(safePath(f.disk_path));return new Response(Readable.toWeb(createReadStream(safePath(f.disk_path))),{headers:{'Content-Type':mime(f.extension),'Content-Length':String(stat.size),'Content-Disposition':`${inline?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+   const inline=url.searchParams.get('preview')==='1'&&f.extension==='pdf';
+   const useWatermark=url.searchParams.get('watermark')==='1'&&f.extension==='pdf';
+   await audit(null,user,req,inline?'PREVIEW':'DOWNLOAD',f.document_id,{fileId:f.id,version:f.number,origin:f.origin,watermark:useWatermark});
+   if(useWatermark){
+    const {PDFDocument,StandardFonts,rgb,degrees}=await import('pdf-lib');
+    const src=await fs.readFile(safePath(f.disk_path));
+    const pdfDoc=await PDFDocument.load(src);
+    const font=await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const stampDate=new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date());
+    const footerText=`TERKENDALI · Diunduh oleh ${user.fullName} · ${stampDate}`;
+    for(const p of pdfDoc.getPages()){
+     const {width,height}=p.getSize();
+     p.drawText('DOKUMEN TERKENDALI - PLN UP SERTIFIKASI',{x:width*0.16,y:height*0.48,size:22,font,color:rgb(0.012,0.357,0.443),opacity:0.13,rotate:degrees(32)});
+     p.drawText(footerText,{x:24,y:14,size:8.5,font,color:rgb(0.25,0.32,0.4),opacity:0.75});
+    }
+    const out=Buffer.from(await pdfDoc.save());
+    return new Response(out,{headers:{'Content-Type':'application/pdf','Content-Length':String(out.length),'Content-Disposition':`${inline?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+   }
+   const stat=await fs.stat(safePath(f.disk_path));return new Response(Readable.toWeb(createReadStream(safePath(f.disk_path))),{headers:{'Content-Type':mime(f.extension),'Content-Length':String(stat.size),'Content-Disposition':`${inline?'inline':'attachment'}; filename*=UTF-8''${encodeURIComponent(f.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
   }
  }
  if(area==='audit'&&method==='GET'){const page=Math.max(1,Number(url.searchParams.get('page'))||1);const args=[],clauses=[];if(user.role!=='Super user'){clauses.push('actor_id=?');args.push(user.id);}if(url.searchParams.get('documentId')){const d=await document(uuid(url.searchParams.get('documentId')));if(!editable(user,d))fail('Tidak berhak melihat histori lengkap',403);clauses.push('document_id=?');args.push(d.id);}const where=clauses.length?' WHERE '+clauses.join(' AND '):'';const [count]=await query('SELECT COUNT(*) total FROM v2_audit'+where,args);return response({total:count.total,page,events:await query('SELECT id,actor_name actorName,action,document_id documentId,context_json context,created_at createdAt FROM v2_audit'+where+' ORDER BY id DESC LIMIT 30 OFFSET '+((page-1)*30),args)});}

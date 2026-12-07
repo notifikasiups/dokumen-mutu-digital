@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import bcrypt from 'bcryptjs';
 import JSZip from 'jszip';
 import {SaxesParser} from 'saxes';
 import {PDFDocument} from 'pdf-lib';
@@ -60,6 +61,18 @@ export async function getPdfPagePreview(fileId, pageNumber, user) {
 }
 
 export async function applyPdfSignature(fileId, payload, user, req) {
+  if (!user?.canSign && user?.role !== 'Super user') {
+    fail('Akun Anda tidak memiliki izin khusus Penandatangan dokumen. Hubungi Super user.', 403);
+  }
+  const confirmPassword = String(payload.confirmPassword || '');
+  if (!confirmPassword || confirmPassword.length > 200) {
+    fail('Masukkan password akun Anda untuk konfirmasi keamanan penandatanganan.', 400);
+  }
+  const [uRow] = await query('SELECT password_hash FROM users WHERE id=? AND is_active=1', [user.id]);
+  if (!uRow || !(await bcrypt.compare(confirmPassword, uRow.password_hash))) {
+    fail('Password konfirmasi salah. Penandatanganan ditolak.', 403);
+  }
+
   const f = await getEditableActiveFile(fileId, user);
   if (f.extension !== 'pdf') fail('Pilih file PDF untuk membubuhkan tanda tangan.', 400);
 
