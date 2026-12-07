@@ -65,8 +65,10 @@ export async function handle(req,segments){try{
    const key=/^0\.\s*MM\b/i.test(row.name)?'MM':/^1\.\s*BMK\b/i.test(row.name)?'BMK':/^2\.\s*BMA\b/i.test(row.name)?'BMA':/^3\.\s*BST\b/i.test(row.name)?'BST':'';
    if(key&&!pillarFolders[key])pillarFolders[key]=row.id;
   }
+  const [auditMeta]=await query("SELECT SUM(CASE WHEN document_date IS NULL THEN 1 ELSE 0 END) missingDate,SUM(CASE WHEN code LIKE 'DOC-%' THEN 1 ELSE 0 END) missingCode FROM v2_documents WHERE status='Aktif'");
+  const auditSample=await query("SELECT id,code,title,department,document_date documentDate FROM v2_documents WHERE status='Aktif' AND (document_date IS NULL OR code LIKE 'DOC-%') ORDER BY updated_at DESC LIMIT 5");
   const recentAudit=await query('SELECT id,actor_name actorName,action,document_id documentId,created_at createdAt FROM v2_audit'+(user.role==='Super user'?'':' WHERE actor_id=?')+' ORDER BY id DESC LIMIT 5',user.role==='Super user'?[]:[user.id]);
-  return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,pillarFolders,recentAudit});
+  return response({...stats,...files,recent,dueList,byKind,byDepartment,byFormat,byPillar,pillarFolders,auditChecklist:{missingDate:Number(auditMeta?.missingDate||0),missingCode:Number(auditMeta?.missingCode||0),sample:auditSample},recentAudit});
  }
  if(area==='notifications'&&key==='dispatch'&&method==='POST'){
   if(user.role!=='Super user')fail('Hanya Super user yang dapat mengirim pengingat notifikasi.',403);
