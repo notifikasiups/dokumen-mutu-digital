@@ -218,9 +218,6 @@ export async function handle(req,segments){try{
   }
   if(method==='DELETE'&&!operation){
    requireEditor(user,{ownerId:f.owner_id,department:f.department});
-   if(f.origin!=='converted'&&user.role!=='Super user')fail('Hanya file turunan (konversi/tanda tangan) yang dapat dihapus oleh Editor.',403);
-   const [siblings]=await query('SELECT COUNT(*) total FROM v2_files WHERE version_id=? AND id<>?',[f.version_id,f.id]);
-   if(Number(siblings.total)===0)fail('Tidak dapat menghapus satu-satunya file pada versi ini.',409);
    await withTransaction(async c=>{
     await rows(c,'DELETE FROM v2_files WHERE id=?',[f.id]);
     await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[f.document_id]);
