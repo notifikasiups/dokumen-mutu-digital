@@ -42,6 +42,7 @@ export function PdfSignatureStudio({
   const [box, setBox] = useState({x: 0.62, y: 0.74, w: 0.24, h: 0.09});
   const [revision, setRevision] = useState(doc.revision || '0');
   const [summary, setSummary] = useState('Pembubuhan tanda tangan digital pada dokumen');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -67,6 +68,43 @@ export function PdfSignatureStudio({
     if (!ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     setSignatureUrl('');
+  }
+
+  function handleUploadSignature(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setError('Format gambar tanda tangan harus PNG, JPG, atau WEBP.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Ukuran gambar tanda tangan maksimal 4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = canvasRef.current;
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, c.width, c.height);
+        const pad = 16;
+        const maxW = c.width - pad * 2;
+        const maxH = c.height - pad * 2;
+        const ratio = Math.min(maxW / img.width, maxH / img.height);
+        const drawW = img.width * ratio;
+        const drawH = img.height * ratio;
+        ctx.drawImage(img, (c.width - drawW) / 2, (c.height - drawH) / 2, drawW, drawH);
+        setError('');
+        setSignatureUrl(c.toDataURL('image/png'));
+      };
+      img.onerror = () => setError('Gambar tanda tangan tidak dapat dibaca.');
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
   }
 
   function canvasPoint(e: PointerEvent<HTMLCanvasElement>) {
@@ -161,6 +199,7 @@ export function PdfSignatureStudio({
           widthRatio: box.w,
           heightRatio: box.h,
           signerName,
+          confirmPassword,
           revision,
           summary,
           expectedVersion: doc.activeVersion,
@@ -181,8 +220,8 @@ export function PdfSignatureStudio({
     <section className={s.studio} aria-label="Tanda tangan dokumen PDF">
       <div className={s.studioHead}>
         <div>
-          <h3>Bubuhkan Tanda Tangan Kursor · {fileName}</h3>
-          <p>Goreskan tanda tangan dengan kursor/layar sentuh (seperti Zoho), lalu geser kotak tanda tangan ke posisi yang diinginkan pada halaman dokumen. Hasilnya otomatis tersimpan sebagai versi baru di Histori Revisi.</p>
+          <h3>Bubuhkan Tanda Tangan · {fileName}</h3>
+          <p>Goreskan tanda tangan langsung atau upload gambar tanda tangan (PNG/JPG), lalu geser kotak tanda tangan ke posisi yang diinginkan pada halaman dokumen. Hasilnya disimpan sebagai salinan bertanda tangan pada versi aktif tanpa menambah versi revisi.</p>
         </div>
         <button type="button" className={w.secondary} onClick={onClose} disabled={busy}>Tutup</button>
       </div>
@@ -192,9 +231,13 @@ export function PdfSignatureStudio({
       <div className={s.signLayout}>
         <div className={s.padCard}>
           <div className={s.padLabel}>
-            <span>1. Goreskan Tanda Tangan</span>
+            <span>1. Goreskan atau Upload TTD</span>
             <button type="button" className={w.textButton} onClick={clearCanvas}>Bersihkan</button>
           </div>
+          <label style={{display: 'grid', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--ink-secondary)'}}>
+            Upload Gambar Tanda Tangan (PNG transparan / JPG)
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUploadSignature} disabled={busy} />
+          </label>
           <div className={s.padCanvasWrap}>
             <canvas
               ref={canvasRef}
@@ -305,16 +348,16 @@ export function PdfSignatureStudio({
 
       <form className={s.saveBar} onSubmit={saveSignedPdf}>
         <label>
-          Nomor Revisi Resmi
-          <input value={revision} onChange={e => setRevision(e.target.value)} required maxLength={40} />
+          Konfirmasi Password Akun (Wajib)
+          <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required autoComplete="current-password" placeholder="Masukkan password akun Anda" />
         </label>
         <label>
-          Catatan Riwayat Revisi
+          Catatan Penandatanganan
           <input value={summary} onChange={e => setSummary(e.target.value)} required maxLength={2000} placeholder="Contoh: Pengesahan tanda tangan Manager Unit" />
         </label>
-        <button type="submit" className={w.primary} disabled={busy || loadingPage}>
+        <button type="submit" className={w.primary} disabled={busy || loadingPage || !confirmPassword}>
           <IconCheck size={16} />
-          {busy ? 'Menyimpan versi baru…' : 'Simpan Dokumen Bertanda Tangan'}
+          {busy ? 'Menyimpan salinan bertanda tangan…' : 'Simpan Dokumen Bertanda Tangan'}
         </button>
       </form>
     </section>
@@ -334,117 +377,93 @@ export function DocxWebEditor({
   onSaved: () => void;
   onClose: () => void;
 }) {
-  const [paragraphs, setParagraphs] = useState<{index: number; text: string; style: string}[]>([]);
   const [loading, setLoading] = useState(true);
-  const [revision, setRevision] = useState(doc.revision || '0');
-  const [summary, setSummary] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const editorRef = useRef<any>(null);
 
-  const loadContent = () => {
+  useEffect(() => {
+    let active = true;
     setLoading(true);
     setError('');
-    fetch(`/api/v2/files/${fileId}/docx-content`)
+
+    fetch(`/api/v2/files/${fileId}/onlyoffice-config`)
       .then(async r => {
         const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'Gagal membaca isi Word');
-        setParagraphs(d.paragraphs || []);
-        if (d.revision) setRevision(d.revision);
+        if (!r.ok) throw new Error(d.error || 'Gagal memuat konfigurasi OnlyOffice');
+        if (!d.enabled) throw new Error(d.error || 'OnlyOffice Document Server belum aktif.');
+        return d;
       })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  };
+      .then(d => new Promise<void>((resolve, reject) => {
+        const scriptId = 'onlyoffice-api-js';
+        const mountEditor = () => {
+          if (!active) return resolve();
+          const DocsAPI = (window as any).DocsAPI;
+          if (!DocsAPI?.DocEditor) {
+            return reject(new Error('Skrip OnlyOffice tidak dapat dimuat dari ' + d.documentServerUrl));
+          }
+          try { editorRef.current?.destroyEditor?.(); } catch {}
+          editorRef.current = new DocsAPI.DocEditor('onlyoffice-editor-root', {
+            ...d.config,
+            token: d.token,
+            width: '100%',
+            height: '100%'
+          });
+          resolve();
+        };
+        const existing = document.getElementById(scriptId) as HTMLScriptElement | null;
+        if (existing && (window as any).DocsAPI?.DocEditor) {
+          mountEditor();
+          return;
+        }
+        const script = existing || document.createElement('script');
+        script.id = scriptId;
+        script.src = `${d.documentServerUrl}/web-apps/apps/api/documents/api.js`;
+        script.async = true;
+        script.onload = () => mountEditor();
+        script.onerror = () => reject(new Error(`Tidak dapat terhubung ke OnlyOffice Document Server di ${d.documentServerUrl}. Pastikan container OnlyOffice sedang berjalan.`));
+        if (!existing) document.head.appendChild(script);
+      }))
+      .catch(e => { if (active) setError(e.message); })
+      .finally(() => { if (active) setLoading(false); });
 
-  useEffect(() => { loadContent(); }, [fileId]);
+    return () => {
+      active = false;
+      try { editorRef.current?.destroyEditor?.(); } catch {}
+      editorRef.current = null;
+    };
+  }, [fileId]);
 
-  async function saveChanges(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const r = await fetch(`/api/v2/files/${fileId}/docx-save`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({
-          paragraphs,
-          revision,
-          summary: summary.trim() || 'Perubahan isi dokumen Word langsung di aplikasi',
-          expectedVersion: doc.activeVersion,
-          expectedLockVersion: doc.lockVersion
-        })
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || 'Gagal menyimpan dokumen Word');
-      onSaved();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+  const [finishing, setFinishing] = useState(false);
+
+  async function finishAndReload() {
+    setFinishing(true);
+    try { editorRef.current?.destroyEditor?.(); } catch {}
+    editorRef.current = null;
+    // Beri jeda singkat agar callback simpan OnlyOffice selesai mempublikasikan versi baru
+    await new Promise(r => setTimeout(r, 1800));
+    setFinishing(false);
+    onSaved();
   }
 
   return (
-    <section className={s.studio} aria-label="Editor dokumen Word di web">
+    <section className={s.studio} aria-label="Editor Dokumen Office Web (OnlyOffice)">
       <div className={s.studioHead}>
         <div>
-          <h3>Edit Isi Dokumen Word Langsung · {fileName}</h3>
-          <p>Ubah isi paragraf secara langsung tanpa perlu mengunduh Word terlebih dahulu. Saat disimpan, sistem menerbitkan versi aktif baru dan otomatis merekam perbedaan Sebelum &amp; Sesudah pada Histori Revisi.</p>
+          <h3>Editor Office Web · {fileName}</h3>
+          <p>Edit langsung seperti Microsoft Word/Excel. Tekan <strong>Simpan (Ctrl+S)</strong> di dalam editor, lalu klik <strong>Selesai &amp; Muat Ulang</strong> agar versi baru langsung tampil di Histori Revisi.</p>
         </div>
         <div style={{display: 'flex', gap: 8}}>
-          <button type="button" className={w.secondary} onClick={loadContent} disabled={busy || loading}><IconRefresh size={15} />Reset</button>
-          <button type="button" className={w.secondary} onClick={onClose} disabled={busy}>Tutup</button>
+          <button type="button" className={w.primary} onClick={finishAndReload} disabled={finishing}><IconCheck size={15} />{finishing ? 'Menyinkronkan versi baru…' : 'Selesai & Muat Ulang'}</button>
+          <button type="button" className={w.secondary} onClick={onClose} disabled={finishing}>Tutup</button>
         </div>
       </div>
 
       {error && <div role="alert" className={w.error}>{error}</div>}
+      {loading && <p role="status" className={w.empty}>Menghubungkan ke OnlyOffice Document Server…</p>}
 
-      {loading ? (
-        <p role="status" className={w.empty}>Membuka isi paragraf dokumen Word…</p>
-      ) : (
-        <form onSubmit={saveChanges}>
-          <div className={s.wordPaper}>
-            {paragraphs.map((p, idx) => (
-              <div key={idx} className={s.paragraphRow}>
-                <span className={s.pNum}>¶{idx + 1}</span>
-                <textarea
-                  rows={Math.max(1, Math.min(6, Math.ceil((p.text.length || 1) / 88)))}
-                  className={`${s.pInput} ${p.style === 'h1' ? s.pHeading1 : p.style === 'h2' ? s.pHeading2 : ''}`}
-                  value={p.text}
-                  placeholder="(Baris kosong)"
-                  onChange={e => {
-                    const val = e.target.value;
-                    setParagraphs(prev => prev.map((item, i) => (i === idx ? {...item, text: val} : item)));
-                  }}
-                />
-              </div>
-            ))}
-            <div style={{paddingLeft: 46, marginTop: 6}}>
-              <button
-                type="button"
-                className={w.secondary}
-                onClick={() => setParagraphs(prev => [...prev, {index: prev.length, text: '', style: 'normal'}])}
-              >
-                <IconPlus size={15} />Tambah paragraf baru
-              </button>
-            </div>
-          </div>
-
-          <div className={s.saveBar}>
-            <label>
-              Nomor Revisi Resmi
-              <input value={revision} onChange={e => setRevision(e.target.value)} required maxLength={40} />
-            </label>
-            <label>
-              Ringkasan Perubahan (Wajib untuk Histori Revisi)
-              <input value={summary} onChange={e => setSummary(e.target.value)} required maxLength={2000} placeholder="Jelaskan kalimat/bagian yang diperbaiki…" />
-            </label>
-            <button type="submit" className={w.primary} disabled={busy}>
-              <IconCheck size={16} />
-              {busy ? 'Menyimpan versi baru…' : 'Simpan ke Versi Baru'}
-            </button>
-          </div>
-        </form>
-      )}
+      <div style={{width: '100%', height: '78vh', minHeight: 620, border: '1px solid var(--line-strong)', borderRadius: 10, overflow: 'hidden', background: '#F1F5F9', display: error ? 'none' : 'block'}}>
+        <div id="onlyoffice-editor-root" style={{width: '100%', height: '100%'}} />
+      </div>
     </section>
   );
 }

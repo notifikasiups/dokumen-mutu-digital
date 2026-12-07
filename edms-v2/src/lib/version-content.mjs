@@ -102,7 +102,7 @@ async function pdfLocations(data){
  const {PDFParse}=await import('pdf-parse');
  const parser=new PDFParse({data:new Uint8Array(data),maxImageSize:16000000,isEvalSupported:false});
  try{
-  if((await parser.getInfo()).total>60)tooLarge();
+  if((await parser.getInfo()).total>500)tooLarge();
   const info=await parser.getInfo({parsePageInfo:true}),pages=new Map();
   for(const p of info.pages){
    const scale=Math.min(1,768/Math.max(p.width,p.height));

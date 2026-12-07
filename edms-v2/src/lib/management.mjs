@@ -93,20 +93,20 @@ async function deleteAccount(key,user,req){
 }
 export async function manageUsers(method,key,data,user,req){admin(user);
  if(method==='DELETE')return deleteAccount(key,user,req);
- if(method==='GET'){return {users:await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.is_active isActive,u.role_id roleId,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.deleted_at IS NULL ORDER BY u.username'),roles:await query('SELECT id,name FROM roles ORDER BY name')};}
+ if(method==='GET'){let users;try{users=await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.is_active isActive,u.can_sign canSign,u.role_id roleId,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.deleted_at IS NULL ORDER BY u.username');}catch{users=await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.is_active isActive,0 canSign,u.role_id roleId,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.deleted_at IS NULL ORDER BY u.username');}return {users,roles:await query('SELECT id,name FROM roles ORDER BY name')};}
  const roleId=Number(data.roleId);const [role]=await query('SELECT id,name FROM roles WHERE id=?',[roleId]);if(!role)fail('Role tidak valid');
  if(!['Super user','Editor','Viewer'].includes(role.name))fail('Role tidak valid');
- const fullName=text(data.fullName,120),bidang=role.name==='Editor'?text(data.bidang,80):text(data.bidang||'Umum',80),isActive=data.isActive===false?0:1;
+ const fullName=text(data.fullName,120),bidang=role.name==='Editor'?text(data.bidang,80):text(data.bidang||'Umum',80),isActive=data.isActive===false?0:1,canSign=role.name==='Super user'||data.canSign===true?1:0;
  if(role.name==='Editor')await requireMaster('department',bidang);
  const password=data.password;if((!key||password)&& (typeof password!=='string'||password.length<8||password.length>200))fail('Password minimal 8 dan maksimal 200 karakter');
  const passwordHash=password?await bcrypt.hash(password,12):null;
  return withTransaction(async c=>{
   // Serialize account changes so two administrators cannot disable each other simultaneously.
   const adminRole=await lockAdministrator(c,user);
-  if(!key){const username=text(data.username,60);if(!/^[A-Za-z0-9_.-]+$/.test(username))fail('Username hanya huruf, angka, titik, _ atau -');const result=await rows(c,'INSERT INTO users(username,full_name,password_hash,role_id,bidang,is_active) VALUES(?,?,?,?,?,?)',[username,fullName,passwordHash,roleId,bidang,isActive]);await audit(c,user,req,'CREATE_USER',null,{userId:result.insertId,username,roleId});return {ok:true,id:result.insertId};}
+  if(!key){const username=text(data.username,60);if(!/^[A-Za-z0-9_.-]+$/.test(username))fail('Username hanya huruf, angka, titik, _ atau -');let result;try{result=await rows(c,'INSERT INTO users(username,full_name,password_hash,role_id,bidang,is_active,can_sign) VALUES(?,?,?,?,?,?,?)',[username,fullName,passwordHash,roleId,bidang,isActive,canSign]);}catch{result=await rows(c,'INSERT INTO users(username,full_name,password_hash,role_id,bidang,is_active) VALUES(?,?,?,?,?,?)',[username,fullName,passwordHash,roleId,bidang,isActive]);}await audit(c,user,req,'CREATE_USER',null,{userId:result.insertId,username,roleId,canSign});return {ok:true,id:result.insertId};}
   const uid=Number(key);if(!Number.isSafeInteger(uid)||uid<=0)fail('ID user tidak valid');const [old]=await rows(c,'SELECT * FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE',[uid]);if(!old)fail('User tidak ditemukan',404);
   if(uid===user.id&&(!isActive||roleId!==adminRole.id))fail('Tidak dapat menonaktifkan atau menurunkan role akun sendiri');
   if(old.role_id===adminRole.id&&old.is_active&&(!isActive||roleId!==adminRole.id)){const [count]=await rows(c,'SELECT COUNT(*) n FROM users WHERE role_id=? AND is_active=1',[adminRole.id]);if(Number(count.n)<=1)fail('Minimal satu Admin aktif wajib tersedia');}
-  await rows(c,'UPDATE users SET full_name=?,bidang=?,role_id=?,is_active=?'+(passwordHash?',password_hash=?':'')+' WHERE id=?',[fullName,bidang,roleId,isActive,...(passwordHash?[passwordHash]:[]),uid]);await audit(c,user,req,'UPDATE_USER',null,{userId:uid,roleId,isActive,passwordReset:!!passwordHash});return {ok:true};
+  try{await rows(c,'UPDATE users SET full_name=?,bidang=?,role_id=?,is_active=?,can_sign=?'+(passwordHash?',password_hash=?':'')+' WHERE id=?',[fullName,bidang,roleId,isActive,canSign,...(passwordHash?[passwordHash]:[]),uid]);}catch{await rows(c,'UPDATE users SET full_name=?,bidang=?,role_id=?,is_active=?'+(passwordHash?',password_hash=?':'')+' WHERE id=?',[fullName,bidang,roleId,isActive,...(passwordHash?[passwordHash]:[]),uid]);}await audit(c,user,req,'UPDATE_USER',null,{userId:uid,roleId,isActive,canSign,passwordReset:!!passwordHash});return {ok:true};
  });
 }

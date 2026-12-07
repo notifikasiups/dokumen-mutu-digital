@@ -5,11 +5,11 @@ export const cookie=()=>process.env.SESSION_COOKIE||'edms_session';
 function key(){if(!process.env.JWT_SECRET||process.env.JWT_SECRET.length<32)throw new Error('JWT_SECRET minimal 32 karakter belum dikonfigurasi');return new TextEncoder().encode(process.env.JWT_SECRET);}
 export async function token(payload,purpose='session',duration='8h'){return new SignJWT(payload).setProtectedHeader({alg:'HS256'}).setAudience('edms-v2:'+purpose).setIssuedAt().setExpirationTime(duration).sign(key());}
 export async function verify(value,purpose='session'){return (await jwtVerify(value,key(),{algorithms:['HS256'],audience:'edms-v2:'+purpose})).payload;}
-export async function actor(req){try{const t=req.cookies.get(cookie())?.value;if(!t)fail('Silakan login terlebih dahulu',401);const p=await verify(t);const result=await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.is_active=1',[p.uid]);if(!result.length)fail('Akun tidak aktif',401);return result[0];}catch{fail('Silakan login terlebih dahulu',401);}}
+export async function actor(req){try{const t=req.cookies.get(cookie())?.value;if(!t)fail('Silakan login terlebih dahulu',401);const p=await verify(t);let result;try{result=await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,u.can_sign canSign,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.is_active=1',[p.uid]);}catch{result=await query('SELECT u.id,u.username,u.full_name fullName,u.bidang,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=? AND u.is_active=1',[p.uid]);}if(!result.length)fail('Akun tidak aktif',401);const u=result[0];return {...u,canSign:Boolean(u.canSign||u.role==='Super user')};}catch{fail('Silakan login terlebih dahulu',401);}}
 export function origin(req){
  const actual=req.headers.get('origin');
  const expected=new Set([new URL(req.url).origin,process.env.APP_ORIGIN,process.env.NEXT_PUBLIC_APP_URL].filter(Boolean));
- if(process.env.EDMS_HOME==='true'&&process.env.DEV_HOST==='127.0.0.1'){
+ if(process.env.EDMS_HOME==='true'&&['127.0.0.1','0.0.0.0'].includes(process.env.DEV_HOST||'')){
   expected.add('http://localhost:3100');
   expected.add('http://127.0.0.1:3100');
  }

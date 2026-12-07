@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import bcrypt from 'bcryptjs';
 import JSZip from 'jszip';
 import {SaxesParser} from 'saxes';
 import {PDFDocument} from 'pdf-lib';
@@ -60,6 +61,18 @@ export async function getPdfPagePreview(fileId, pageNumber, user) {
 }
 
 export async function applyPdfSignature(fileId, payload, user, req) {
+  if (!user?.canSign && user?.role !== 'Super user') {
+    fail('Akun Anda tidak memiliki izin khusus Penandatangan dokumen. Hubungi Super user.', 403);
+  }
+  const confirmPassword = String(payload.confirmPassword || '');
+  if (!confirmPassword || confirmPassword.length > 200) {
+    fail('Masukkan password akun Anda untuk konfirmasi keamanan penandatanganan.', 400);
+  }
+  const [uRow] = await query('SELECT password_hash FROM users WHERE id=? AND is_active=1', [user.id]);
+  if (!uRow || !(await bcrypt.compare(confirmPassword, uRow.password_hash))) {
+    fail('Password konfirmasi salah. Penandatanganan ditolak.', 403);
+  }
+
   const f = await getEditableActiveFile(fileId, user);
   if (f.extension !== 'pdf') fail('Pilih file PDF untuk membubuhkan tanda tangan.', 400);
 
@@ -125,33 +138,31 @@ export async function applyPdfSignature(fileId, payload, user, req) {
   }
 
   await ensure();
-  const tempPath = safePath('work/signed-' + id() + '.pdf');
-  await fs.writeFile(tempPath, await pdfDoc.save());
+  const signedBytes = Buffer.from(await pdfDoc.save());
+  const newFileId = id();
+  const relative = 'derived/' + newFileId + '.pdf';
+  const destination = safePath(relative);
+  await fs.writeFile(destination, signedBytes, {flag: 'wx'});
   try {
-    const outName = f.name.replace(/\.pdf$/i, '') + '.pdf';
-    const published = await publish(
-      tempPath,
-      outName,
-      {
-        documentId: f.document_id,
-        expectedVersion,
-        expectedLockVersion,
-        revision,
-        summary,
-        title: f.title,
-        mode: 'update'
-      },
-      user,
-      req
-    );
-    await audit(null, user, req, 'SIGN_DOCUMENT', f.document_id, {
-      sourceFileId: f.id,
-      newVersion: published.version,
-      page: pageIndex + 1
+    const outName = f.name.replace(/\.pdf$/i, '') + '-bertanda-tangan.pdf';
+    const digest = hash(signedBytes);
+    await withTransaction(async c => {
+      await rows(
+        c,
+        "INSERT INTO v2_files(id,version_id,name,original_path,extension,origin,source_id,disk_path,sha256,size,note) VALUES(?,?,?,?,?,'converted',?,?,?,?,?)",
+        [newFileId, f.version_id, outName, f.original_path, 'pdf', f.id, relative, digest, signedBytes.length, 'Salinan bertanda tangan · ' + summary]
+      );
+      await audit(c, user, req, 'SIGN_DOCUMENT', f.document_id, {
+        sourceFileId: f.id,
+        signedFileId: newFileId,
+        version: Number(f.active_version),
+        page: pageIndex + 1
+      });
     });
-    return published;
-  } finally {
-    await fs.unlink(tempPath).catch(() => {});
+    return {documentId: f.document_id, fileId: newFileId, version: Number(f.active_version), signed: true};
+  } catch (e) {
+    await fs.unlink(destination).catch(() => {});
+    throw e;
   }
 }
 
@@ -165,20 +176,42 @@ export async function readDocxEditableContent(fileId, user) {
   const xml = await entry.async('string');
 
   const paragraphs = [];
+  const blocks = [];
   const parser = new SaxesParser();
   const local = q => q.split(':').pop();
-  let inP = false, inT = false, current = '', style = 'normal', inPStyle = false;
+  let inP = false, inT = false, current = '', style = 'normal', align = 'left', bold = false;
+  let tableDepth = 0, currentTable = null, currentRow = null, currentCell = null;
 
   parser.on('opentag', tag => {
     const name = local(tag.name);
-    if (name === 'p') {
+    if (name === 'tbl') {
+      tableDepth++;
+      if (tableDepth === 1) {
+        currentTable = {type: 'table', rows: []};
+        blocks.push(currentTable);
+      }
+    } else if (name === 'tr' && tableDepth === 1 && currentTable) {
+      currentRow = {cells: []};
+      currentTable.rows.push(currentRow);
+    } else if (name === 'tc' && tableDepth === 1 && currentRow) {
+      currentCell = {pIndices: []};
+      currentRow.cells.push(currentCell);
+    } else if (name === 'p') {
       inP = true;
       current = '';
       style = 'normal';
+      align = 'left';
+      bold = false;
     } else if (inP && name === 'pStyle') {
       const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1] || '';
       if (/heading1|judul1|title/i.test(val)) style = 'h1';
       else if (/heading2|judul2|subtitle/i.test(val)) style = 'h2';
+    } else if (inP && name === 'jc') {
+      const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1] || '';
+      if (['center', 'right', 'both'].includes(val)) align = val === 'both' ? 'justify' : val;
+    } else if (inP && name === 'b') {
+      const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1];
+      if (val !== '0' && val !== 'false') bold = true;
     } else if (inP && name === 't') {
       inT = true;
     } else if (inP && name === 'tab') {
@@ -194,7 +227,20 @@ export async function readDocxEditableContent(fileId, user) {
     if (name === 't') inT = false;
     if (name === 'p' && inP) {
       inP = false;
-      paragraphs.push({index: paragraphs.length, text: current, style});
+      const idx = paragraphs.length;
+      paragraphs.push({index: idx, text: current, style, align, bold});
+      if (tableDepth >= 1 && currentCell) {
+        currentCell.pIndices.push(idx);
+      } else if (tableDepth === 0) {
+        blocks.push({type: 'paragraph', index: idx});
+      }
+    } else if (name === 'tc' && tableDepth === 1) {
+      currentCell = null;
+    } else if (name === 'tr' && tableDepth === 1) {
+      currentRow = null;
+    } else if (name === 'tbl') {
+      if (tableDepth === 1) currentTable = null;
+      tableDepth = Math.max(0, tableDepth - 1);
     }
   });
   parser.write(xml).close();
@@ -205,7 +251,8 @@ export async function readDocxEditableContent(fileId, user) {
     revision: f.revision,
     activeVersion: Number(f.active_version),
     lockVersion: Number(f.lock_version),
-    paragraphs
+    paragraphs,
+    blocks
   };
 }
 

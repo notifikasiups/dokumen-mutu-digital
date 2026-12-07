@@ -457,6 +457,182 @@
   color: var(--ink-secondary);
 }
 
+/* Overdue Review Notification Bell & Popover */
+.notifWrap {
+  position: relative;
+}
+
+.notifButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  box-shadow: var(--shadow-xs);
+}
+
+.notifButton:hover {
+  border-color: var(--brand-accent);
+  background: var(--brand-soft);
+  color: var(--pln-deep);
+}
+
+.notifBadge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: #B91C1C;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 1.5px solid var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.notifPopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(390px, calc(100vw - 24px));
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  z-index: 40;
+  overflow: hidden;
+  color: var(--ink);
+}
+
+.notifHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, #F7FBFD 0%, #F0F6F9 100%);
+  border-bottom: 1px solid var(--line);
+}
+
+.notifHead strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--pln-deep);
+}
+
+.notifHead span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.notifRefresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.notifRefresh:hover {
+  border-color: var(--brand-accent);
+  color: var(--pln-deep);
+}
+
+.notifBody {
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.notifList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.notifList li + li {
+  border-top: 1px solid var(--line);
+}
+
+.notifItem {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  padding: 11px 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--ink);
+}
+
+.notifItem:hover {
+  background: #F4FAFC;
+}
+
+.notifItemTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notifItemTop strong {
+  font-size: 13px;
+  font-weight: 640;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.notifItem:hover .notifItemTop strong {
+  color: var(--pln-deep);
+}
+
+.notifDueTag {
+  flex-shrink: 0;
+  padding: 1.5px 6px;
+  border-radius: 4px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-ink);
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.notifItemMeta {
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.notifItemDate {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.notifEmpty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
 .main {
   padding: 24px clamp(22px, 2.8vw, 36px) 48px;
   width: 100%;
@@ -2341,7 +2517,7 @@
     font-size: 12px;
   }
 
-  .topRight {
+  .topQuickSearch {
     display: none;
   }
 
