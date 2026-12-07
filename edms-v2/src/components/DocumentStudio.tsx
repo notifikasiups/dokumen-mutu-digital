@@ -69,6 +69,43 @@ export function PdfSignatureStudio({
     setSignatureUrl('');
   }
 
+  function handleUploadSignature(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setError('Format gambar tanda tangan harus PNG, JPG, atau WEBP.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Ukuran gambar tanda tangan maksimal 4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = canvasRef.current;
+        if (!c) return;
+        const ctx = c.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, c.width, c.height);
+        const pad = 16;
+        const maxW = c.width - pad * 2;
+        const maxH = c.height - pad * 2;
+        const ratio = Math.min(maxW / img.width, maxH / img.height);
+        const drawW = img.width * ratio;
+        const drawH = img.height * ratio;
+        ctx.drawImage(img, (c.width - drawW) / 2, (c.height - drawH) / 2, drawW, drawH);
+        setError('');
+        setSignatureUrl(c.toDataURL('image/png'));
+      };
+      img.onerror = () => setError('Gambar tanda tangan tidak dapat dibaca.');
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
+
   function canvasPoint(e: PointerEvent<HTMLCanvasElement>) {
     const c = canvasRef.current!;
     const rect = c.getBoundingClientRect();
@@ -181,8 +218,8 @@ export function PdfSignatureStudio({
     <section className={s.studio} aria-label="Tanda tangan dokumen PDF">
       <div className={s.studioHead}>
         <div>
-          <h3>Bubuhkan Tanda Tangan Kursor · {fileName}</h3>
-          <p>Goreskan tanda tangan dengan kursor/layar sentuh (seperti Zoho), lalu geser kotak tanda tangan ke posisi yang diinginkan pada halaman dokumen. Hasilnya otomatis tersimpan sebagai versi baru di Histori Revisi.</p>
+          <h3>Bubuhkan Tanda Tangan · {fileName}</h3>
+          <p>Goreskan tanda tangan langsung atau upload gambar tanda tangan (PNG/JPG), lalu geser kotak tanda tangan ke posisi yang diinginkan pada halaman dokumen. Hasilnya disimpan sebagai salinan bertanda tangan pada versi aktif tanpa menambah versi revisi.</p>
         </div>
         <button type="button" className={w.secondary} onClick={onClose} disabled={busy}>Tutup</button>
       </div>
@@ -192,9 +229,13 @@ export function PdfSignatureStudio({
       <div className={s.signLayout}>
         <div className={s.padCard}>
           <div className={s.padLabel}>
-            <span>1. Goreskan Tanda Tangan</span>
+            <span>1. Goreskan atau Upload TTD</span>
             <button type="button" className={w.textButton} onClick={clearCanvas}>Bersihkan</button>
           </div>
+          <label style={{display: 'grid', gap: 5, fontSize: 12, fontWeight: 600, color: 'var(--ink-secondary)'}}>
+            Upload Gambar Tanda Tangan (PNG transparan / JPG)
+            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleUploadSignature} disabled={busy} />
+          </label>
           <div className={s.padCanvasWrap}>
             <canvas
               ref={canvasRef}
