@@ -15,7 +15,7 @@ export async function inspectVersion(operation,file,other=null,sheet=0,page=0){
  inUse=true;
  try{
   const script=path.join(process.cwd(),'scripts','inspect-version.mjs');
-  const {stdout}=await run(process.execPath,['--max-old-space-size=384',script,operation,file.extension,safePath(file.disk_path),other?safePath(other.disk_path):'',String(sheet),String(page)],{windowsHide:true,timeout:60000,killSignal:'SIGKILL',maxBuffer:2*1024*1024});
+  const {stdout}=await run(process.execPath,['--max-old-space-size=384',script,operation,file.extension,safePath(file.disk_path),other?safePath(other.disk_path):'',String(sheet),String(page)],{windowsHide:true,timeout:120000,killSignal:'SIGKILL',maxBuffer:2*1024*1024});
   const output=JSON.parse(stdout.trim().split('\n').at(-1));
   if(output.error)fail(output.error,output.status);
   return output.result;
