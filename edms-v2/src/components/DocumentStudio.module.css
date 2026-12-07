@@ -251,3 +251,170 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Word-like A4 Paper Editor & Real Table Styling */
+.wordToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.wordSearch {
+  flex: 1;
+  min-width: 200px;
+  max-width: 340px;
+  font-size: 13px;
+}
+
+.wordToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.wordToggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--pln-deep);
+}
+
+.wordStatus {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--pln-deep);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-border);
+  padding: 3px 10px;
+  border-radius: 5px;
+}
+
+.wordDesk {
+  background: #DCE5EE;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 24px 16px;
+  max-height: 640px;
+  overflow: auto;
+}
+
+.wordSheet {
+  max-width: 794px;
+  margin: 0 auto;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.1);
+  padding: 42px 48px;
+  display: grid;
+  gap: 6px;
+  font-family: Calibri, 'Segoe UI', Arial, sans-serif;
+  color: #0F172A;
+}
+
+.wordPara {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  padding: 4px 6px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #0F172A;
+  resize: vertical;
+  box-shadow: none;
+}
+
+.wordPara:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+.wordPara:focus {
+  border-color: var(--pln-deep);
+  background: #FFFFFF;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(3, 91, 113, 0.14);
+}
+
+.wordH1 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.wordH2 {
+  font-size: 15.5px;
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.wordBold {
+  font-weight: 700;
+}
+
+.wordChanged {
+  background: #FEFCE8 !important;
+  border-color: #EAB308 !important;
+}
+
+.wordMatch {
+  background: #E0F2FE !important;
+  border-color: #0284C7 !important;
+}
+
+.wordTableWrap {
+  overflow-x: auto;
+  margin: 10px 0;
+}
+
+.wordTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.wordTable td {
+  border: 1px solid #94A3B8;
+  padding: 4px 6px;
+  vertical-align: top;
+  min-width: 72px;
+}
+
+.wordTable tr:first-child td {
+  background: #F1F5F9;
+}
+
+.wordCellInput {
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #0F172A;
+  resize: vertical;
+  box-shadow: none;
+}
+
+.wordCellInput:hover {
+  background: #F8FAFC;
+}
+
+.wordCellInput:focus {
+  border-color: var(--pln-deep);
+  background: #FFFFFF;
+  outline: none;
+}

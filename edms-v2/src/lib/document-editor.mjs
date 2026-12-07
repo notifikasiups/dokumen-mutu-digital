@@ -163,20 +163,42 @@ export async function readDocxEditableContent(fileId, user) {
   const xml = await entry.async('string');
 
   const paragraphs = [];
+  const blocks = [];
   const parser = new SaxesParser();
   const local = q => q.split(':').pop();
-  let inP = false, inT = false, current = '', style = 'normal', inPStyle = false;
+  let inP = false, inT = false, current = '', style = 'normal', align = 'left', bold = false;
+  let tableDepth = 0, currentTable = null, currentRow = null, currentCell = null;
 
   parser.on('opentag', tag => {
     const name = local(tag.name);
-    if (name === 'p') {
+    if (name === 'tbl') {
+      tableDepth++;
+      if (tableDepth === 1) {
+        currentTable = {type: 'table', rows: []};
+        blocks.push(currentTable);
+      }
+    } else if (name === 'tr' && tableDepth === 1 && currentTable) {
+      currentRow = {cells: []};
+      currentTable.rows.push(currentRow);
+    } else if (name === 'tc' && tableDepth === 1 && currentRow) {
+      currentCell = {pIndices: []};
+      currentRow.cells.push(currentCell);
+    } else if (name === 'p') {
       inP = true;
       current = '';
       style = 'normal';
+      align = 'left';
+      bold = false;
     } else if (inP && name === 'pStyle') {
       const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1] || '';
       if (/heading1|judul1|title/i.test(val)) style = 'h1';
       else if (/heading2|judul2|subtitle/i.test(val)) style = 'h2';
+    } else if (inP && name === 'jc') {
+      const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1] || '';
+      if (['center', 'right', 'both'].includes(val)) align = val === 'both' ? 'justify' : val;
+    } else if (inP && name === 'b') {
+      const val = Object.entries(tag.attributes).find(([k]) => local(k) === 'val')?.[1];
+      if (val !== '0' && val !== 'false') bold = true;
     } else if (inP && name === 't') {
       inT = true;
     } else if (inP && name === 'tab') {
@@ -192,7 +214,20 @@ export async function readDocxEditableContent(fileId, user) {
     if (name === 't') inT = false;
     if (name === 'p' && inP) {
       inP = false;
-      paragraphs.push({index: paragraphs.length, text: current, style});
+      const idx = paragraphs.length;
+      paragraphs.push({index: idx, text: current, style, align, bold});
+      if (tableDepth >= 1 && currentCell) {
+        currentCell.pIndices.push(idx);
+      } else if (tableDepth === 0) {
+        blocks.push({type: 'paragraph', index: idx});
+      }
+    } else if (name === 'tc' && tableDepth === 1) {
+      currentCell = null;
+    } else if (name === 'tr' && tableDepth === 1) {
+      currentRow = null;
+    } else if (name === 'tbl') {
+      if (tableDepth === 1) currentTable = null;
+      tableDepth = Math.max(0, tableDepth - 1);
     }
   });
   parser.write(xml).close();
@@ -203,7 +238,8 @@ export async function readDocxEditableContent(fileId, user) {
     revision: f.revision,
     activeVersion: Number(f.active_version),
     lockVersion: Number(f.lock_version),
-    paragraphs
+    paragraphs,
+    blocks
   };
 }
 

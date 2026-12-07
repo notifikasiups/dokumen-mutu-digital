@@ -362,6 +362,11 @@ export function PdfSignatureStudio({
   );
 }
 
+type DocxParagraph = {index: number; text: string; style: string; align?: string; bold?: boolean};
+type DocxBlock =
+  | {type: 'paragraph'; index: number}
+  | {type: 'table'; rows: {cells: {pIndices: number[]}[]}[]};
+
 export function DocxWebEditor({
   fileId,
   fileName,
@@ -375,7 +380,11 @@ export function DocxWebEditor({
   onSaved: () => void;
   onClose: () => void;
 }) {
-  const [paragraphs, setParagraphs] = useState<{index: number; text: string; style: string}[]>([]);
+  const [paragraphs, setParagraphs] = useState<DocxParagraph[]>([]);
+  const [originalTexts, setOriginalTexts] = useState<string[]>([]);
+  const [blocks, setBlocks] = useState<DocxBlock[]>([]);
+  const [hideEmpty, setHideEmpty] = useState(true);
+  const [findText, setFindText] = useState('');
   const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(doc.revision || '0');
   const [summary, setSummary] = useState('');
@@ -389,7 +398,10 @@ export function DocxWebEditor({
       .then(async r => {
         const d = await r.json();
         if (!r.ok) throw new Error(d.error || 'Gagal membaca isi Word');
-        setParagraphs(d.paragraphs || []);
+        const list: DocxParagraph[] = d.paragraphs || [];
+        setParagraphs(list);
+        setOriginalTexts(list.map(p => p.text));
+        setBlocks(d.blocks || list.map(p => ({type: 'paragraph' as const, index: p.index})));
         if (d.revision) setRevision(d.revision);
       })
       .catch(e => setError(e.message))
@@ -397,6 +409,12 @@ export function DocxWebEditor({
   };
 
   useEffect(() => { loadContent(); }, [fileId]);
+
+  const changedCount = paragraphs.reduce((n, p, i) => n + (p.text !== originalTexts[i] ? 1 : 0), 0);
+  const updateParagraph = (idx: number, val: string) => {
+    setParagraphs(prev => prev.map((item, i) => (i === idx ? {...item, text: val} : item)));
+  };
+  const queryLower = findText.trim().toLowerCase();
 
   async function saveChanges(e: FormEvent) {
     e.preventDefault();
@@ -428,8 +446,8 @@ export function DocxWebEditor({
     <section className={s.studio} aria-label="Editor dokumen Word di web">
       <div className={s.studioHead}>
         <div>
-          <h3>Edit Isi Dokumen Word Langsung · {fileName}</h3>
-          <p>Ubah isi paragraf secara langsung tanpa perlu mengunduh Word terlebih dahulu. Saat disimpan, sistem menerbitkan versi aktif baru dan otomatis merekam perbedaan Sebelum &amp; Sesudah pada Histori Revisi.</p>
+          <h3>Editor Dokumen Word · {fileName}</h3>
+          <p>Klik langsung teks atau sel tabel pada lembar dokumen A4 di bawah untuk mengedit. Format asli, kop surat, dan gaya Word tetap dipertahankan saat disimpan sebagai versi baru.</p>
         </div>
         <div style={{display: 'flex', gap: 8}}>
           <button type="button" className={w.secondary} onClick={loadContent} disabled={busy || loading}><IconRefresh size={15} />Reset</button>
@@ -440,33 +458,83 @@ export function DocxWebEditor({
       {error && <div role="alert" className={w.error}>{error}</div>}
 
       {loading ? (
-        <p role="status" className={w.empty}>Membuka isi paragraf dokumen Word…</p>
+        <p role="status" className={w.empty}>Membuka tata letak dokumen Word…</p>
       ) : (
         <form onSubmit={saveChanges}>
-          <div className={s.wordPaper}>
-            {paragraphs.map((p, idx) => (
-              <div key={idx} className={s.paragraphRow}>
-                <span className={s.pNum}>¶{idx + 1}</span>
-                <textarea
-                  rows={Math.max(1, Math.min(6, Math.ceil((p.text.length || 1) / 88)))}
-                  className={`${s.pInput} ${p.style === 'h1' ? s.pHeading1 : p.style === 'h2' ? s.pHeading2 : ''}`}
-                  value={p.text}
-                  placeholder="(Baris kosong)"
-                  onChange={e => {
-                    const val = e.target.value;
-                    setParagraphs(prev => prev.map((item, i) => (i === idx ? {...item, text: val} : item)));
-                  }}
-                />
-              </div>
-            ))}
-            <div style={{paddingLeft: 46, marginTop: 6}}>
-              <button
-                type="button"
-                className={w.secondary}
-                onClick={() => setParagraphs(prev => [...prev, {index: prev.length, text: '', style: 'normal'}])}
-              >
-                <IconPlus size={15} />Tambah paragraf baru
-              </button>
+          <div className={s.wordToolbar}>
+            <input
+              type="search"
+              className={s.wordSearch}
+              placeholder="Cari teks di dalam dokumen…"
+              value={findText}
+              onChange={e => setFindText(e.target.value)}
+            />
+            <label className={s.wordToggle}>
+              <input type="checkbox" checked={hideEmpty} onChange={e => setHideEmpty(e.target.checked)} />
+              Sembunyikan baris kosong
+            </label>
+            <span className={s.wordStatus}>
+              {changedCount > 0 ? `${changedCount} bagian diubah` : 'Belum ada perubahan'}
+            </span>
+          </div>
+
+          <div className={s.wordDesk}>
+            <div className={s.wordSheet}>
+              {blocks.map((block, bIdx) => {
+                if (block.type === 'paragraph') {
+                  const p = paragraphs[block.index];
+                  if (!p) return null;
+                  const isEmpty = !p.text.trim();
+                  if (hideEmpty && isEmpty && p.text === originalTexts[p.index]) return null;
+                  const isChanged = p.text !== originalTexts[p.index];
+                  const isMatch = !!queryLower && p.text.toLowerCase().includes(queryLower);
+                  return (
+                    <textarea
+                      key={`p-${p.index}`}
+                      className={`${s.wordPara} ${p.style === 'h1' ? s.wordH1 : p.style === 'h2' ? s.wordH2 : ''} ${p.bold ? s.wordBold : ''} ${isChanged ? s.wordChanged : ''} ${isMatch ? s.wordMatch : ''}`}
+                      style={{textAlign: (p.align as any) || 'left'}}
+                      value={p.text}
+                      rows={Math.max(1, Math.min(8, Math.ceil((p.text.length || 1) / 86) + (p.text.match(/\n/g)?.length || 0)))}
+                      onChange={e => updateParagraph(p.index, e.target.value)}
+                      placeholder="Ketik isi paragraf…"
+                    />
+                  );
+                }
+
+                return (
+                  <div key={`t-${bIdx}`} className={s.wordTableWrap}>
+                    <table className={s.wordTable}>
+                      <tbody>
+                        {block.rows.map((row, rIdx) => (
+                          <tr key={rIdx}>
+                            {row.cells.map((cell, cIdx) => (
+                              <td key={cIdx}>
+                                {cell.pIndices.map(pIdx => {
+                                  const p = paragraphs[pIdx];
+                                  if (!p) return null;
+                                  const isChanged = p.text !== originalTexts[pIdx];
+                                  const isMatch = !!queryLower && p.text.toLowerCase().includes(queryLower);
+                                  if (hideEmpty && !p.text.trim() && cell.pIndices.length > 1 && p.text === originalTexts[pIdx]) return null;
+                                  return (
+                                    <textarea
+                                      key={pIdx}
+                                      className={`${s.wordCellInput} ${p.bold ? s.wordBold : ''} ${isChanged ? s.wordChanged : ''} ${isMatch ? s.wordMatch : ''}`}
+                                      style={{textAlign: (p.align as any) || 'left'}}
+                                      value={p.text}
+                                      rows={Math.max(1, Math.min(6, Math.ceil((p.text.length || 1) / 36) + (p.text.match(/\n/g)?.length || 0)))}
+                                      onChange={e => updateParagraph(pIdx, e.target.value)}
+                                    />
+                                  );
+                                })}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -479,7 +547,7 @@ export function DocxWebEditor({
               Ringkasan Perubahan (Wajib untuk Histori Revisi)
               <input value={summary} onChange={e => setSummary(e.target.value)} required maxLength={2000} placeholder="Jelaskan kalimat/bagian yang diperbaiki…" />
             </label>
-            <button type="submit" className={w.primary} disabled={busy}>
+            <button type="submit" className={w.primary} disabled={busy || changedCount === 0}>
               <IconCheck size={16} />
               {busy ? 'Menyimpan versi baru…' : 'Simpan ke Versi Baru'}
             </button>
