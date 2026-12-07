@@ -100,7 +100,7 @@ export async function getOnlyOfficeConfig(fileId, user, req) {
         name: user.fullName || user.username || 'Editor EDMS'
       },
       customization: {
-        autosave: false,
+        autosave: true,
         forcesave: true,
         compactHeader: true,
         toolbarNoTabs: false,

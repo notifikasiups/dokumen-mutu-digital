@@ -374,7 +374,7 @@ export function DocxWebEditor({
   fileId: string;
   fileName: string;
   doc: StudioDoc;
-  onSaved: () => void;
+  onSaved: (savedNewVersion?: boolean) => void;
   onClose: () => void;
 }) {
   const [loading, setLoading] = useState(true);
@@ -437,12 +437,26 @@ export function DocxWebEditor({
 
   async function finishAndReload() {
     setFinishing(true);
+    const startVersion = doc.activeVersion;
     try { editorRef.current?.destroyEditor?.(); } catch {}
     editorRef.current = null;
-    // Beri jeda singkat agar callback simpan OnlyOffice selesai mempublikasikan versi baru
-    await new Promise(r => setTimeout(r, 1800));
+    // Tunggu OnlyOffice mengirim callback simpan (status 2/6) dan versi aktif bertambah (maks 12 detik)
+    let savedNewVersion = false;
+    for (let i = 0; i < 12; i++) {
+      await new Promise(r => setTimeout(r, 1000));
+      try {
+        const res = await fetch(`/api/v2/documents/${doc.id}`);
+        if (res.ok) {
+          const latest = await res.json();
+          if (Number(latest.activeVersion) > startVersion) {
+            savedNewVersion = true;
+            break;
+          }
+        }
+      } catch {}
+    }
     setFinishing(false);
-    onSaved();
+    onSaved(savedNewVersion);
   }
 
   return (
