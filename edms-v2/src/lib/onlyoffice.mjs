@@ -164,8 +164,17 @@ export async function handleOnlyOfficePublic(req, segments, {json, response}) {
       const [docRow] = await query('SELECT active_version, lock_version FROM v2_documents WHERE id=?', [payload.documentId]);
       if (!docRow) return response({error: 1});
 
-      const downloadRes = await fetch(String(body.url), {signal: AbortSignal.timeout(30000)});
-      if (!downloadRes.ok) return response({error: 1});
+      let downloadUrl = String(body.url);
+      const pubUrl = onlyOfficeUrl();
+      const internalUrl = String(process.env.ONLYOFFICE_INTERNAL_URL || '').trim().replace(/\/+$/, '');
+      if (pubUrl && internalUrl && downloadUrl.startsWith(pubUrl)) {
+        downloadUrl = internalUrl + downloadUrl.slice(pubUrl.length);
+      }
+      const downloadRes = await fetch(downloadUrl, {signal: AbortSignal.timeout(30000)});
+      if (!downloadRes.ok) {
+        console.error('OnlyOffice download failed:', downloadRes.status, downloadUrl);
+        return response({error: 1});
+      }
       const bytes = Buffer.from(await downloadRes.arrayBuffer());
 
       await ensure();

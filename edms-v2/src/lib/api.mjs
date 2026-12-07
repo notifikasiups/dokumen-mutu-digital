@@ -216,6 +216,19 @@ export async function handle(req,segments){try{
    requireEditor(user,{department:f.department});
    const data=await json(req);const target=data.target;if(!((f.extension==='pdf'&&target==='docx')||(['docx','xlsx'].includes(f.extension)&&target==='pdf')))fail('Arah konversi tidak didukung');const [existing]=await query('SELECT id FROM v2_files WHERE source_id=? AND extension=?',[f.id,target]);if(existing)return response({fileId:existing.id});const jobId=await withTransaction(async c=>{await rows(c,'SELECT id FROM v2_files WHERE id=? FOR UPDATE',[f.id]);const [old]=await rows(c,"SELECT id FROM v2_jobs WHERE source_id=? AND target=? AND state IN ('queued','running')",[f.id,target]);if(old)return old.id;const next=id();await rows(c,"INSERT INTO v2_jobs(id,actor_id,kind,source_id,target) VALUES(?,?,'convert',?,?)",[next,user.id,f.id,target]);await audit(c,user,req,'REQUEST_CONVERSION',f.document_id,{sourceId:f.id,target,jobId:next});return next;});return response({jobId});
   }
+  if(method==='DELETE'&&!operation){
+   requireEditor(user,{ownerId:f.owner_id,department:f.department});
+   if(f.origin!=='converted'&&user.role!=='Super user')fail('Hanya file turunan (konversi/tanda tangan) yang dapat dihapus oleh Editor.',403);
+   const [siblings]=await query('SELECT COUNT(*) total FROM v2_files WHERE version_id=? AND id<>?',[f.version_id,f.id]);
+   if(Number(siblings.total)===0)fail('Tidak dapat menghapus satu-satunya file pada versi ini.',409);
+   await withTransaction(async c=>{
+    await rows(c,'DELETE FROM v2_files WHERE id=?',[f.id]);
+    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[f.document_id]);
+    await audit(c,user,req,'DELETE_FILE',f.document_id,{fileId:f.id,name:f.name,origin:f.origin});
+   });
+   await fs.unlink(safePath(f.disk_path)).catch(()=>{});
+   return response({ok:true,deletedFileId:f.id});
+  }
   if(operation==='ticket'&&method==='POST'){const data=await json(req);if(f.origin==='converted'&&f.extension==='docx'&&data.acknowledged!==true)fail('Peringatan konversi harus dikonfirmasi',400);await audit(null,user,req,'ACKNOWLEDGE_CONVERSION',f.document_id,{fileId:f.id});return response({ticket:await token({uid:user.id,fileId:f.id},'download','2m')});}
   if(method==='GET'){
    if(f.origin==='converted'&&f.extension==='docx'){try{const p=await verify(url.searchParams.get('ticket')||'','download');if(p.uid!==user.id||p.fileId!==f.id)throw new Error();}catch{fail('Konfirmasi peringatan konversi terlebih dahulu',403);}}
