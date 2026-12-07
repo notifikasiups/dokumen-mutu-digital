@@ -105,6 +105,24 @@ export async function handle(req,segments){try{
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
   if(key&&operation==='review-schedule'&&method==='PATCH')return response(await scheduleDocumentReview(key,await json(req),user,req));
   if(key&&operation==='review-reset'&&method==='POST')return response(await resetDocumentReview(key,await json(req),user,req));
+  if(key&&operation==='versions'&&segments[3]&&method==='PATCH'){
+   const docId=uuid(key),verNum=Number(segments[3]);
+   if(!Number.isInteger(verNum)||verNum<1)fail('Nomor versi tidak valid',400);
+   const data=await json(req);
+   const nextRev=text(String(data.revision??''),40);
+   const nextSummary=text(String(data.summary??''),2000);
+   await withTransaction(async c=>{
+    const [d]=await rows(c,'SELECT * FROM v2_documents WHERE id=? FOR UPDATE',[docId]);
+    if(!d)fail('Dokumen tidak ditemukan',404);
+    requireEditor(user,{ownerId:d.owner_id,department:d.department});
+    const [v]=await rows(c,'SELECT * FROM v2_versions WHERE document_id=? AND number=? FOR UPDATE',[docId,verNum]);
+    if(!v)fail('Versi tidak ditemukan',404);
+    await rows(c,'UPDATE v2_versions SET revision=?,summary=? WHERE id=?',[nextRev,nextSummary,v.id]);
+    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[docId]);
+    await audit(c,user,req,'EDIT_VERSION',docId,{version:verNum,oldRevision:v.revision,newRevision:nextRev,summary:nextSummary});
+   });
+   return response({ok:true,version:verNum,revision:nextRev,summary:nextSummary});
+  }
   if(key&&operation==='versions'&&segments[3]&&method==='DELETE'){
    if(user.role!=='Super user')fail('Hanya Super user yang dapat menghapus versi arsip.',403);
    const docId=uuid(key),verNum=Number(segments[3]);
@@ -120,8 +138,20 @@ export async function handle(req,segments){try{
     for(const f of files)removedFiles.push(f.disk_path);
     await rows(c,'DELETE FROM v2_files WHERE version_id=?',[v.id]);
     await rows(c,'DELETE FROM v2_versions WHERE id=?',[v.id]);
-    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[docId]);
-    await audit(c,user,req,'DELETE_VERSION',docId,{version:verNum,revision:v.revision,deletedFiles:files.length});
+    // Rapikan penomoran versi yang tersisa secara otomatis menjadi 1, 2, 3, ...
+    const remaining=await rows(c,'SELECT id,number FROM v2_versions WHERE document_id=? ORDER BY number ASC',[docId]);
+    let newActive=Number(d.active_version),newReviewed=d.last_reviewed_version==null?null:Number(d.last_reviewed_version);
+    for(let i=0;i<remaining.length;i++){
+     await rows(c,'UPDATE v2_versions SET number=? WHERE id=?',[10000+i+1,remaining[i].id]);
+    }
+    for(let i=0;i<remaining.length;i++){
+     const seq=i+1;
+     if(Number(remaining[i].number)===Number(d.active_version))newActive=seq;
+     if(newReviewed!==null&&Number(remaining[i].number)===Number(d.last_reviewed_version))newReviewed=seq;
+     await rows(c,'UPDATE v2_versions SET number=? WHERE id=?',[seq,remaining[i].id]);
+    }
+    await rows(c,'UPDATE v2_documents SET active_version=?,last_reviewed_version=?,lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[newActive,newReviewed,docId]);
+    await audit(c,user,req,'DELETE_VERSION',docId,{version:verNum,revision:v.revision,deletedFiles:files.length,renumberedCount:remaining.length});
    });
    for(const rel of removedFiles){await fs.unlink(safePath(rel)).catch(()=>{});}
    return response({ok:true,deletedVersion:verNum});
