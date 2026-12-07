@@ -4,7 +4,7 @@ import {workbookPreview,compareContent} from '../src/lib/version-content.mjs';
 const [operation,extension,before,after,sheet,page]=process.argv.slice(2);
 try{
  const read=async file=>{
-  if((await fs.stat(file)).size>32*1024*1024)throw new Error('size');
+  if((await fs.stat(file)).size>64*1024*1024)throw new Error('size');
   return fs.readFile(file);
  };
  const result=operation==='sheet'

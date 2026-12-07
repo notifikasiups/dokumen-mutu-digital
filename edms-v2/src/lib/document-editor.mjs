@@ -125,33 +125,31 @@ export async function applyPdfSignature(fileId, payload, user, req) {
   }
 
   await ensure();
-  const tempPath = safePath('work/signed-' + id() + '.pdf');
-  await fs.writeFile(tempPath, await pdfDoc.save());
+  const signedBytes = Buffer.from(await pdfDoc.save());
+  const newFileId = id();
+  const relative = 'derived/' + newFileId + '.pdf';
+  const destination = safePath(relative);
+  await fs.writeFile(destination, signedBytes, {flag: 'wx'});
   try {
-    const outName = f.name.replace(/\.pdf$/i, '') + '.pdf';
-    const published = await publish(
-      tempPath,
-      outName,
-      {
-        documentId: f.document_id,
-        expectedVersion,
-        expectedLockVersion,
-        revision,
-        summary,
-        title: f.title,
-        mode: 'update'
-      },
-      user,
-      req
-    );
-    await audit(null, user, req, 'SIGN_DOCUMENT', f.document_id, {
-      sourceFileId: f.id,
-      newVersion: published.version,
-      page: pageIndex + 1
+    const outName = f.name.replace(/\.pdf$/i, '') + '-bertanda-tangan.pdf';
+    const digest = hash(signedBytes);
+    await withTransaction(async c => {
+      await rows(
+        c,
+        "INSERT INTO v2_files(id,version_id,name,original_path,extension,origin,source_id,disk_path,sha256,size,note) VALUES(?,?,?,?,?,'converted',?,?,?,?,?)",
+        [newFileId, f.version_id, outName, f.original_path, 'pdf', f.id, relative, digest, signedBytes.length, 'Salinan bertanda tangan · ' + summary]
+      );
+      await audit(c, user, req, 'SIGN_DOCUMENT', f.document_id, {
+        sourceFileId: f.id,
+        signedFileId: newFileId,
+        version: Number(f.active_version),
+        page: pageIndex + 1
+      });
     });
-    return published;
-  } finally {
-    await fs.unlink(tempPath).catch(() => {});
+    return {documentId: f.document_id, fileId: newFileId, version: Number(f.active_version), signed: true};
+  } catch (e) {
+    await fs.unlink(destination).catch(() => {});
+    throw e;
   }
 }
 
