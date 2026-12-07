@@ -431,16 +431,28 @@ export function DocxWebEditor({
     };
   }, [fileId]);
 
+  const [finishing, setFinishing] = useState(false);
+
+  async function finishAndReload() {
+    setFinishing(true);
+    try { editorRef.current?.destroyEditor?.(); } catch {}
+    editorRef.current = null;
+    // Beri jeda singkat agar callback simpan OnlyOffice selesai mempublikasikan versi baru
+    await new Promise(r => setTimeout(r, 1800));
+    setFinishing(false);
+    onSaved();
+  }
+
   return (
     <section className={s.studio} aria-label="Editor Dokumen Office Web (OnlyOffice)">
       <div className={s.studioHead}>
         <div>
           <h3>Editor Office Web · {fileName}</h3>
-          <p>Edit langsung seperti Microsoft Word/Excel. Tekan <strong>Simpan (Ctrl+S)</strong> di dalam editor untuk menerbitkan versi aktif baru ke Histori Revisi, lalu klik <strong>Selesai &amp; Muat Ulang</strong>.</p>
+          <p>Edit langsung seperti Microsoft Word/Excel. Tekan <strong>Simpan (Ctrl+S)</strong> di dalam editor, lalu klik <strong>Selesai &amp; Muat Ulang</strong> agar versi baru langsung tampil di Histori Revisi.</p>
         </div>
         <div style={{display: 'flex', gap: 8}}>
-          <button type="button" className={w.primary} onClick={onSaved}><IconCheck size={15} />Selesai &amp; Muat Ulang</button>
-          <button type="button" className={w.secondary} onClick={onClose}>Tutup</button>
+          <button type="button" className={w.primary} onClick={finishAndReload} disabled={finishing}><IconCheck size={15} />{finishing ? 'Menyinkronkan versi baru…' : 'Selesai & Muat Ulang'}</button>
+          <button type="button" className={w.secondary} onClick={onClose} disabled={finishing}>Tutup</button>
         </div>
       </div>
 

@@ -78,6 +78,27 @@ export async function handle(req,segments){try{
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
   if(key&&operation==='review-schedule'&&method==='PATCH')return response(await scheduleDocumentReview(key,await json(req),user,req));
   if(key&&operation==='review-reset'&&method==='POST')return response(await resetDocumentReview(key,await json(req),user,req));
+  if(key&&operation==='versions'&&segments[3]&&method==='DELETE'){
+   if(user.role!=='Super user')fail('Hanya Super user yang dapat menghapus versi arsip.',403);
+   const docId=uuid(key),verNum=Number(segments[3]);
+   if(!Number.isInteger(verNum)||verNum<1)fail('Nomor versi tidak valid',400);
+   const removedFiles=[];
+   await withTransaction(async c=>{
+    const [d]=await rows(c,'SELECT * FROM v2_documents WHERE id=? FOR UPDATE',[docId]);
+    if(!d)fail('Dokumen tidak ditemukan',404);
+    if(Number(d.active_version)===verNum)fail('Versi aktif tidak dapat dihapus. Hanya versi arsip lama yang dapat dihapus.',409);
+    const [v]=await rows(c,'SELECT * FROM v2_versions WHERE document_id=? AND number=? FOR UPDATE',[docId,verNum]);
+    if(!v)fail('Versi tidak ditemukan',404);
+    const files=await rows(c,'SELECT id,disk_path FROM v2_files WHERE version_id=?',[v.id]);
+    for(const f of files)removedFiles.push(f.disk_path);
+    await rows(c,'DELETE FROM v2_files WHERE version_id=?',[v.id]);
+    await rows(c,'DELETE FROM v2_versions WHERE id=?',[v.id]);
+    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[docId]);
+    await audit(c,user,req,'DELETE_VERSION',docId,{version:verNum,revision:v.revision,deletedFiles:files.length});
+   });
+   for(const rel of removedFiles){await fs.unlink(safePath(rel)).catch(()=>{});}
+   return response({ok:true,deletedVersion:verNum});
+  }
   if(!key&&method==='GET')return response(await listDocuments(url,user));
   if(key&&method==='GET')return response(await detail(uuid(key),user));
   if(key&&method==='PATCH'){const data=await json(req);if(!['Aktif','Diarsipkan'].includes(data.status))fail('Status tidak valid');return response(await mutateDocument({id:uuid(key),lockVersion:data.lockVersion,expectedVersion:data.expectedVersion},data.status==='Aktif'?'unarchive':'archive',data,user,req));}
