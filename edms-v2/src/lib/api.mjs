@@ -40,6 +40,58 @@ export async function handle(req,segments){try{
   const result=response({user:{id:u.id,username:u.username,fullName:u.fullName,role:u.role,bidang:u.bidang}});result.cookies.set(cookie(),await token({uid:u.id}),{httpOnly:true,secure:process.env.COOKIE_SECURE==='true'||url.protocol==='https:',sameSite:'lax',path:'/',maxAge:28800});await audit(null,u,req,'LOGIN');return result;
  }
  const user=await actor(req);
+ if(area==='revision-history'){
+  if(method==='GET'&&!key){
+   const dept=url.searchParams.get('department')?.trim()||'';
+   const year=url.searchParams.get('year')?.trim()||'';
+   const search=url.searchParams.get('search')?.trim()||'';
+   const sort=url.searchParams.get('sort')||'date';
+   const clauses=["d.status<>'Sampah'"];
+   const args=[];
+   if(dept){clauses.push('d.department=?');args.push(dept);}
+   if(year&&/^\d{4}$/.test(year)){clauses.push('YEAR(v.created_at)=?');args.push(Number(year));}
+   if(search){const term='%'+search+'%';clauses.push('(d.code LIKE ? OR d.title LIKE ? OR d.department LIKE ? OR v.summary LIKE ? OR v.revision LIKE ?)');args.push(term,term,term,term,term);}
+   const orderSql=sort==='department'?'d.department ASC, v.created_at DESC':sort==='year'?'YEAR(v.created_at) DESC, d.department ASC, v.created_at DESC':'v.created_at DESC, v.number DESC';
+   const rowsFound=await query(`SELECT v.id,v.document_id documentId,v.number,v.revision,v.summary,v.snapshot_json snapshotJson,v.created_at createdAt,YEAR(v.created_at) year,d.code,d.title,d.department,d.category,u.full_name actorName FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id LEFT JOIN users u ON u.id=v.actor_id WHERE ${clauses.join(' AND ')} ORDER BY ${orderSql} LIMIT 500`,args);
+   const items=rowsFound.map(r=>{
+    let snap={};try{snap=r.snapshotJson?JSON.parse(r.snapshotJson):{};}catch{}
+    const hm=snap.historyMeta||{};
+    return {id:r.id,documentId:r.documentId,version:Number(r.number),revision:r.revision||'00',createdAt:r.createdAt,year:Number(r.year),department:r.department,code:r.code,title:r.title,pages:hm.pages||'-',beforeText:hm.beforeText||'-',afterText:hm.afterText||r.summary||'-',note:hm.note||'',actorName:r.actorName||'-'};
+   });
+   if(url.searchParams.get('export')==='csv'){
+    const esc=v=>'"'+String(v??'').replaceAll('"','""').replace(/^[=+@-]/,"'$&")+'"';
+    const fmtDate=v=>{try{const d=new Date(String(v).replace(' ','T'));return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;}catch{return String(v||'');}};
+    const header=['No','Tanggal Perubahan','Bidang','Halaman','No Dokumen','Judul Dokumen','Revisi','Perubahan - Sebelum','Perubahan - Sesudah','Keterangan'];
+    const csv='\uFEFF'+[header,...items.map((it,i)=>[i+1,fmtDate(it.createdAt),it.department,it.pages,it.code,it.title,it.revision,it.beforeText,it.afterText,it.note])].map(row=>row.map(esc).join(',')).join('\r\n');
+    const today=new Date().toISOString().slice(0,10);
+    return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="Riwayat-Perubahan-Dokumen-Mutu-${today}.csv"`,'Cache-Control':'private, no-store'}});
+   }
+   const depts=await query("SELECT DISTINCT department FROM v2_documents WHERE status<>'Sampah' AND department<>'' ORDER BY department");
+   const years=await query("SELECT DISTINCT YEAR(created_at) y FROM v2_versions ORDER BY y DESC");
+   return response({items,departments:depts.map(x=>x.department),years:years.map(x=>Number(x.y)).filter(Boolean)});
+  }
+  if(method==='PATCH'&&key){
+   requireEditor(user);
+   const verId=uuid(key);
+   const data=await json(req);
+   await withTransaction(async c=>{
+    const [v]=await rows(c,'SELECT v.*,d.department,d.owner_id FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id WHERE v.id=? FOR UPDATE',[verId]);
+    if(!v)fail('Baris riwayat tidak ditemukan',404);
+    requireEditor(user,{ownerId:v.owner_id,department:v.department});
+    let snap={};try{snap=v.snapshot_json?JSON.parse(v.snapshot_json):{};}catch{}
+    snap.historyMeta={
+     pages:String(data.pages??'-').slice(0,120),
+     beforeText:String(data.beforeText??'-').slice(0,4000),
+     afterText:String(data.afterText??v.summary??'-').slice(0,4000),
+     note:String(data.note??'').slice(0,1000)
+    };
+    await rows(c,'UPDATE v2_versions SET snapshot_json=? WHERE id=?',[JSON.stringify(snap),verId]);
+    await audit(c,user,req,'EDIT_REVISION_HISTORY',v.document_id,{versionId:verId,version:v.number});
+   });
+   return response({ok:true});
+  }
+  fail('Metode Daftar Riwayat tidak didukung',405);
+ }
  if(area==='document-map'){
   if(method==='GET'&&!key)return response(await listDocumentMap());
   if(method==='PATCH'&&key)return response(await updateDocumentMap(key,await json(req),user,req));

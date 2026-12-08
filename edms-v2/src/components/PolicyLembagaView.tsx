@@ -1,0 +1,367 @@
+'use client';
+import {useEffect, useRef, useState} from 'react';
+import w from '../app/workspace.module.css';
+import {IconDownload, IconEditor, IconPlus, IconRefresh, IconSearch} from './Icons';
+
+type PolicyDoc = {
+  id: string;
+  code: string;
+  title: string;
+  department: string;
+  activeVersion: number;
+  lockVersion: number;
+  updatedAt: string;
+  formats: string;
+  canEdit: boolean;
+  folderPath?: string;
+};
+
+const LEMBAGA_LIST = ['KAN', 'DJK', 'BNSP'] as const;
+const SUB_LIST = ['LSP', 'LSK'] as const;
+
+function fmtDate(value: string) {
+  try {
+    return new Intl.DateTimeFormat('id-ID', {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(String(value).replace(' ', 'T')));
+  } catch {
+    return value;
+  }
+}
+
+export function PolicyLembagaView({
+  menu,
+  canUpload,
+  userDepartment,
+  onOpen
+}: {
+  menu: 'Ketetapan' | 'Peraturan';
+  canUpload: boolean;
+  userDepartment?: string;
+  onOpen: (id: string) => void;
+}) {
+  const [lembaga, setLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
+  const [sub, setSub] = useState<(typeof SUB_LIST)[number]>('LSP');
+  const [openList, setOpenList] = useState(true);
+  const [search, setSearch] = useState('');
+  const [docs, setDocs] = useState<PolicyDoc[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [editing, setEditing] = useState<PolicyDoc | null>(null);
+  const [adding, setAdding] = useState(false);
+  const rowUploadRef = useRef<HTMLInputElement>(null);
+  const [uploadTarget, setUploadTarget] = useState<PolicyDoc | null>(null);
+
+  const scopePath = `${menu}/Lembaga/${lembaga}/${sub}`;
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const r = await fetch(`/api/v2/folders?search=${encodeURIComponent(search.trim() || lembaga)}&category=${encodeURIComponent(menu + '/Lembaga')}`);
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Gagal memuat daftar dokumen');
+      const all: PolicyDoc[] = d.searchResults || [];
+      const filtered = all.filter(item => {
+        const fp = String(item.folderPath || '').toLowerCase();
+        const matchesScope = fp.includes(`/${lembaga.toLowerCase()}/${sub.toLowerCase()}`) || fp.endsWith(`/${lembaga.toLowerCase()}/${sub.toLowerCase()}`);
+        if (!matchesScope) return false;
+        if (!search.trim()) return true;
+        const q = search.trim().toLowerCase();
+        return item.title.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
+      });
+      setDocs(filtered);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, [menu, lembaga, sub]);
+
+  async function uploadFile(file: File, targetDoc: PolicyDoc | null, customTitle?: string, customCode?: string) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const metadata: any = targetDoc
+        ? {
+            documentId: targetDoc.id,
+            expectedVersion: targetDoc.activeVersion,
+            expectedLockVersion: targetDoc.lockVersion,
+            title: targetDoc.title,
+            mode: 'update',
+            revision: '00',
+            summary: `Pembaruan file terbaru (${file.name})`
+          }
+        : {
+            title: customTitle || file.name.replace(/\.[^.]+$/, ''),
+            code: customCode || undefined,
+            department: userDepartment || 'BMK',
+            kind: 'Manual Mutu',
+            policySection: `${menu}/Lembaga`,
+            category: `${menu}/Lembaga/${lembaga}/${sub}`,
+            revision: '00',
+            summary: `Unggah baru pada ${scopePath}`
+          };
+
+      const startRes = await fetch('/api/v2/uploads', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: file.name, size: file.size, metadata})
+      });
+      const session = await startRes.json();
+      if (!startRes.ok) throw new Error(session.error || 'Gagal memulai upload');
+
+      for (let n = 0; n < session.parts; n++) {
+        const partRes = await fetch(`/api/v2/uploads/${session.id}/part?number=${n}`, {
+          method: 'PUT',
+          headers: {'Content-Type': 'application/octet-stream'},
+          body: file.slice(n * session.chunkSize, Math.min(file.size, (n + 1) * session.chunkSize))
+        });
+        if (!partRes.ok) throw new Error('Gagal mengirim potongan file');
+      }
+
+      const compRes = await fetch(`/api/v2/uploads/${session.id}/complete`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: '{}'
+      });
+      const comp = await compRes.json();
+      if (!compRes.ok) throw new Error(comp.error || 'Gagal menyelesaikan upload');
+
+      setNotice(targetDoc ? `Dokumen "${targetDoc.title}" diperbarui dengan file terbaru.` : `Dokumen baru dikirim ke ${scopePath}.`);
+      setAdding(false);
+      setTimeout(() => void load(), 1500);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+      setUploadTarget(null);
+    }
+  }
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const f = new FormData(e.currentTarget);
+    const title = String(f.get('title') || '').trim();
+    const code = String(f.get('code') || '').trim();
+    if (!title) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v2/document-actions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'metadata',
+          title,
+          ...(code ? {code} : {}),
+          reason: 'Koreksi judul / nomor surat pada ' + scopePath,
+          documents: [{id: editing.id, lockVersion: editing.lockVersion, expectedVersion: editing.activeVersion}]
+        })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.results?.[0]?.ok) throw new Error(d.results?.[0]?.error || d.error || 'Gagal menyimpan perubahan');
+      setEditing(null);
+      setNotice('Judul dan nomor surat berhasil diperbarui.');
+      await load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className={w.pageHead}>
+        <div>
+          <h1>{menu} / Lembaga</h1>
+          <p>Pilih lembaga (KAN, DJK, BNSP) dan unit (LSP / LSK) untuk melihat, memperbarui, atau mengoreksi judul dan nomor surat.</p>
+        </div>
+        <button type="button" className={w.secondary} onClick={load} disabled={loading || busy}>
+          <IconRefresh size={15} />Muat ulang
+        </button>
+      </div>
+
+      {error && <div role="alert" className={w.error}>{error}</div>}
+      {notice && <div role="status" className={w.notice}>{notice}</div>}
+
+      <input
+        ref={rowUploadRef}
+        type="file"
+        accept=".pdf,.docx,.xlsx"
+        style={{display: 'none'}}
+        onChange={e => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f && uploadTarget) void uploadFile(f, uploadTarget);
+        }}
+      />
+
+      <section className={w.panel}>
+        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16, paddingBottom: 14, borderBottom: '1px solid var(--line)'}}>
+          <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap'}}>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 650, color: 'var(--pln-deep)'}}>
+              Lembaga:
+              <select value={lembaga} onChange={e => { setLembaga(e.target.value as any); setOpenList(true); }} style={{minWidth: 140, fontWeight: 650}}>
+                {LEMBAGA_LIST.map(l => <option key={l} value={l}>{l}</option>)}
+              </select>
+            </label>
+
+            <div style={{display: 'inline-flex', gap: 6}}>
+              {SUB_LIST.map(sItem => (
+                <button
+                  key={sItem}
+                  type="button"
+                  className={sub === sItem ? w.primary : w.secondary}
+                  onClick={() => {
+                    if (sub === sItem) setOpenList(v => !v);
+                    else { setSub(sItem); setOpenList(true); }
+                  }}
+                >
+                  {sItem}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+            <form onSubmit={e => { e.preventDefault(); void load(); }} style={{display: 'inline-flex', gap: 6}}>
+              <input
+                type="search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Cari judul / nomor surat…"
+                style={{width: 210}}
+              />
+              <button type="submit" className={w.secondary}><IconSearch size={14} /></button>
+            </form>
+            {canUpload && (
+              <button type="button" className={w.primary} onClick={() => setAdding(v => !v)} disabled={busy}>
+                <IconPlus size={15} />Tambah di {lembaga} {sub}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {adding && (
+          <form
+            className={w.form}
+            style={{padding: 16, marginBottom: 16, border: '1px solid var(--brand-border)', borderRadius: 10, background: 'var(--brand-soft)'}}
+            onSubmit={e => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const file = fd.get('file') as File | null;
+              if (!file || !file.size) { setError('Pilih file PDF atau Word terlebih dahulu.'); return; }
+              void uploadFile(file, null, String(fd.get('title') || '').trim(), String(fd.get('code') || '').trim());
+            }}
+          >
+            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Tambah Dokumen Baru — {lembaga} / {sub}</h3>
+            <div className={w.formGrid}>
+              <label>Judul Dokumen<input name="title" maxLength={500} placeholder="Opsional (otomatis dari nama file)" /></label>
+              <label>Nomor Surat<input name="code" maxLength={160} placeholder="Contoh: 001/KAN/LSP/2026" /></label>
+            </div>
+            <label>Pilih File (PDF / Word .docx)<input type="file" name="file" accept=".pdf,.docx" required /></label>
+            <div className={w.actions}>
+              <button type="submit" className={w.primary} disabled={busy}>{busy ? 'Mengunggah…' : 'Upload Sekarang'}</button>
+              <button type="button" className={w.secondary} onClick={() => setAdding(false)}>Batal</button>
+            </div>
+          </form>
+        )}
+
+        {editing && (
+          <form onSubmit={saveEdit} className={w.form} style={{padding: 16, marginBottom: 16, border: '1px solid var(--brand-border)', borderRadius: 10, background: 'var(--brand-soft)'}}>
+            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Edit Judul &amp; Nomor Surat</h3>
+            <div className={w.formGrid}>
+              <label>Judul Dokumen<input name="title" required maxLength={500} defaultValue={editing.title} /></label>
+              <label>Nomor Surat<input name="code" maxLength={160} defaultValue={editing.code} /></label>
+            </div>
+            <div className={w.actions}>
+              <button type="submit" className={w.primary} disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan'}</button>
+              <button type="button" className={w.secondary} onClick={() => setEditing(null)}>Batal</button>
+            </div>
+          </form>
+        )}
+
+        {openList && (
+          <div style={{border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden'}}>
+            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#F7FBFD', borderBottom: '1px solid var(--line)', fontSize: 13, fontWeight: 680, color: 'var(--pln-deep)'}}>
+              <span>Daftar {menu} · {lembaga} — {sub} ({docs.length} dokumen)</span>
+              <span style={{fontSize: 11.5, fontWeight: 500, color: 'var(--muted)'}}>Scroll ke bawah jika data lebih dari 10</span>
+            </div>
+
+            {loading ? (
+              <p role="status" className={w.empty}>Memuat daftar {lembaga} {sub}…</p>
+            ) : !docs.length ? (
+              <p className={w.empty}>Belum ada dokumen pada {lembaga} — {sub}. Klik &ldquo;Tambah di {lembaga} {sub}&rdquo; untuk mengunggah.</p>
+            ) : (
+              <div style={{maxHeight: 520, overflowY: 'auto'}}>
+                <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 13}}>
+                  <thead>
+                    <tr>
+                      <th style={{width: 40, textAlign: 'center'}}>No</th>
+                      <th>Judul &amp; Terakhir Upload</th>
+                      <th>Nomor Surat</th>
+                      <th>Versi Word / Format</th>
+                      <th style={{textAlign: 'right'}}>Tindakan</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {docs.map((doc, idx) => {
+                      const hasWord = (doc.formats || '').toLowerCase().includes('docx');
+                      return (
+                        <tr key={doc.id}>
+                          <td style={{textAlign: 'center'}}>{idx + 1}</td>
+                          <td>
+                            <button type="button" className={w.docTitle} onClick={() => onOpen(doc.id)}>{doc.title}</button>
+                            <span className={w.subline}>Terakhir upload: {fmtDate(doc.updatedAt)} · Versi {doc.activeVersion}</span>
+                          </td>
+                          <td className={w.nowrap}>{/^DOC-[a-f0-9]{8}$/i.test(doc.code) ? 'Belum tercatat' : doc.code}</td>
+                          <td>
+                            <button type="button" className={w.secondary} style={{minHeight: 30, padding: '4px 10px', fontSize: 12}} onClick={() => onOpen(doc.id)}>
+                              <IconDownload size={14} />{hasWord ? 'Versi Word' : 'Buka PDF'}
+                            </button>
+                          </td>
+                          <td style={{textAlign: 'right'}}>
+                            <div className={w.actions} style={{justifyContent: 'flex-end'}}>
+                              {doc.canEdit && (
+                                <button
+                                  type="button"
+                                  className={w.primary}
+                                  style={{minHeight: 30, padding: '4px 10px', fontSize: 12}}
+                                  disabled={busy}
+                                  onClick={() => { setUploadTarget(doc); rowUploadRef.current?.click(); }}
+                                >
+                                  Upload
+                                </button>
+                              )}
+                              {doc.canEdit && (
+                                <button
+                                  type="button"
+                                  className={w.secondary}
+                                  style={{minHeight: 30, padding: '4px 10px', fontSize: 12}}
+                                  disabled={busy}
+                                  onClick={() => setEditing(doc)}
+                                >
+                                  <IconEditor size={14} />Edit
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

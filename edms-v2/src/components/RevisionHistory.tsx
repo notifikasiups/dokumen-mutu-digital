@@ -1,0 +1,234 @@
+'use client';
+import {useEffect, useState} from 'react';
+import w from '../app/workspace.module.css';
+import {IconDownload, IconRefresh, IconSearch} from './Icons';
+
+type HistoryItem = {
+  id: string;
+  documentId: string;
+  version: number;
+  revision: string;
+  createdAt: string;
+  year: number;
+  department: string;
+  code: string;
+  title: string;
+  pages: string;
+  beforeText: string;
+  afterText: string;
+  note: string;
+  actorName: string;
+};
+
+function fmtDateDot(value: string) {
+  try {
+    const d = new Date(String(value).replace(' ', 'T'));
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
+  } catch {
+    return value;
+  }
+}
+
+export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (docId: string) => void}) {
+  const [items, setItems] = useState<HistoryItem[]>([]);
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [years, setYears] = useState<number[]>([]);
+  const [department, setDepartment] = useState('');
+  const [year, setYear] = useState('');
+  const [sort, setSort] = useState('date');
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [editing, setEditing] = useState<HistoryItem | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const queryString = () => {
+    const p = new URLSearchParams();
+    if (department) p.set('department', department);
+    if (year) p.set('year', year);
+    if (sort) p.set('sort', sort);
+    if (search.trim()) p.set('search', search.trim());
+    return p.toString();
+  };
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v2/revision-history?' + queryString());
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Gagal memuat daftar riwayat');
+      setItems(d.items || []);
+      setDepartments(d.departments || []);
+      setYears(d.years || []);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { void load(); }, [department, year, sort]);
+
+  async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing) return;
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v2/revision-history/' + editing.id, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          pages: String(f.get('pages') || '-'),
+          beforeText: String(f.get('beforeText') || '-'),
+          afterText: String(f.get('afterText') || '-'),
+          note: String(f.get('note') || '')
+        })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Gagal menyimpan catatan riwayat');
+      setEditing(null);
+      await load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <div className={w.pageHead}>
+        <div>
+          <h1>Daftar Riwayat Perubahan Dokumen</h1>
+          <p>Rekap otomatis seluruh perubahan dokumen mutu lintas bidang dalam format tabel resmi siap audit &amp; unduh Excel.</p>
+        </div>
+        <div className={w.actions}>
+          <a className={w.primary} href={'/api/v2/revision-history?' + queryString() + '&export=csv'}>
+            <IconDownload size={15} />Download Excel (CSV)
+          </a>
+          <button type="button" className={w.secondary} onClick={load} disabled={loading}>
+            <IconRefresh size={15} />Muat ulang
+          </button>
+        </div>
+      </div>
+
+      {error && <div role="alert" className={w.error}>{error}</div>}
+
+      <section className={w.panel}>
+        <form
+          onSubmit={e => { e.preventDefault(); void load(); }}
+          style={{display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', marginBottom: 16}}
+        >
+          <label style={{display: 'grid', gap: 4, flex: '1 1 220px', fontSize: 12, fontWeight: 600}}>
+            Cari Dokumen / Perubahan
+            <input
+              type="search"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Nomor dokumen, judul, atau uraian…"
+            />
+          </label>
+          <label style={{display: 'grid', gap: 4, minWidth: 180, fontSize: 12, fontWeight: 600}}>
+            Filter Bidang
+            <select value={department} onChange={e => setDepartment(e.target.value)}>
+              <option value="">Semua bidang</option>
+              {departments.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </label>
+          <label style={{display: 'grid', gap: 4, minWidth: 120, fontSize: 12, fontWeight: 600}}>
+            Filter Tahun
+            <select value={year} onChange={e => setYear(e.target.value)}>
+              <option value="">Semua tahun</option>
+              {years.map(y => <option key={y} value={String(y)}>{y}</option>)}
+            </select>
+          </label>
+          <label style={{display: 'grid', gap: 4, minWidth: 160, fontSize: 12, fontWeight: 600}}>
+            Urutkan
+            <select value={sort} onChange={e => setSort(e.target.value)}>
+              <option value="date">Terbaru</option>
+              <option value="department">By Bidang</option>
+              <option value="year">By Tahun &amp; Bidang</option>
+            </select>
+          </label>
+          <button type="submit" className={w.secondary}><IconSearch size={15} />Cari</button>
+        </form>
+
+        {editing && (
+          <form onSubmit={saveEdit} className={w.form} style={{padding: 16, marginBottom: 16, border: '1px solid var(--brand-border)', borderRadius: 10, background: 'var(--brand-soft)'}}>
+            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Edit Detail Riwayat · {editing.code} (Revisi {editing.revision})</h3>
+            <div className={w.formGrid}>
+              <label>Halaman / Lokasi<input name="pages" defaultValue={editing.pages} maxLength={120} placeholder="Contoh: 5, 6, 7" /></label>
+              <label>Keterangan<input name="note" defaultValue={editing.note} maxLength={1000} placeholder="Opsional" /></label>
+            </div>
+            <div className={w.formGrid}>
+              <label>Perubahan — Sebelum<textarea name="beforeText" rows={3} defaultValue={editing.beforeText} maxLength={4000} /></label>
+              <label>Perubahan — Sesudah<textarea name="afterText" rows={3} defaultValue={editing.afterText} maxLength={4000} /></label>
+            </div>
+            <div className={w.actions}>
+              <button type="submit" className={w.primary} disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan Catatan'}</button>
+              <button type="button" className={w.secondary} onClick={() => setEditing(null)}>Batal</button>
+            </div>
+          </form>
+        )}
+
+        {loading ? (
+          <p role="status" className={w.empty}>Memuat daftar riwayat perubahan…</p>
+        ) : !items.length ? (
+          <p className={w.empty}>Belum ada data riwayat perubahan yang sesuai filter.</p>
+        ) : (
+          <div className={w.tableScroll}>
+            <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 12.5}}>
+              <thead>
+                <tr>
+                  <th rowSpan={2} style={{textAlign: 'center', width: 42}}>No</th>
+                  <th rowSpan={2} style={{whiteSpace: 'nowrap'}}>Tanggal Perubahan</th>
+                  <th rowSpan={2}>Bidang</th>
+                  <th rowSpan={2}>Halaman</th>
+                  <th rowSpan={2}>No Dokumen</th>
+                  <th rowSpan={2} style={{textAlign: 'center'}}>Revisi</th>
+                  <th colSpan={2} style={{textAlign: 'center', background: '#E6F2F6'}}>Perubahan</th>
+                  <th rowSpan={2}>Keterangan</th>
+                  {canEdit && <th rowSpan={2}>Aksi</th>}
+                </tr>
+                <tr>
+                  <th style={{background: '#FEF9E7', minWidth: 200}}>Sebelum</th>
+                  <th style={{background: '#FEF9E7', minWidth: 220}}>Sesudah</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it, idx) => (
+                  <tr key={it.id}>
+                    <td style={{textAlign: 'center'}}>{idx + 1}</td>
+                    <td className={w.nowrap}>{fmtDateDot(it.createdAt)}</td>
+                    <td>{it.department}</td>
+                    <td>{it.pages}</td>
+                    <td>
+                      <button type="button" className={w.docTitle} style={{fontSize: 12.5}} onClick={() => onOpen(it.documentId)}>
+                        {it.code}
+                      </button>
+                      <span className={w.subline}>{it.title}</span>
+                    </td>
+                    <td style={{textAlign: 'center'}}>{it.revision}</td>
+                    <td style={{whiteSpace: 'pre-wrap'}}>{it.beforeText}</td>
+                    <td style={{whiteSpace: 'pre-wrap'}}>{it.afterText}</td>
+                    <td>{it.note || '-'}</td>
+                    {canEdit && (
+                      <td>
+                        <button type="button" className={w.secondary} style={{minHeight: 28, padding: '3px 8px', fontSize: 11.5}} onClick={() => setEditing(it)}>
+                          Edit
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}

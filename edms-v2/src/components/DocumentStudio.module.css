@@ -418,3 +418,10 @@
   background: #FFFFFF;
   outline: none;
 }
+
+.sigSigner {
+  left: 0 !important;
+  right: 0 !important;
+  text-align: center !important;
+  bottom: -20px !important;
+}
