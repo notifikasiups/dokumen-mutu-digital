@@ -183,19 +183,19 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
             <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 12.5}}>
               <thead>
                 <tr>
-                  <th rowSpan={2} style={{textAlign: 'center', width: 42}}>No</th>
-                  <th rowSpan={2} style={{whiteSpace: 'nowrap'}}>Tanggal Perubahan</th>
-                  <th rowSpan={2}>Bidang</th>
-                  <th rowSpan={2}>Halaman</th>
-                  <th rowSpan={2}>No Dokumen</th>
-                  <th rowSpan={2} style={{textAlign: 'center'}}>Revisi</th>
-                  <th colSpan={2} style={{textAlign: 'center', background: '#E6F2F6'}}>Perubahan</th>
-                  <th rowSpan={2}>Keterangan</th>
+                  <th rowSpan={2} style={{textAlign: 'center', width: 42, borderRight: '1px solid var(--line)'}}>No</th>
+                  <th rowSpan={2} style={{whiteSpace: 'nowrap', borderRight: '1px solid var(--line)'}}>Tanggal Perubahan</th>
+                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Bidang</th>
+                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Halaman</th>
+                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>No Dokumen</th>
+                  <th rowSpan={2} style={{textAlign: 'center', borderRight: '1px solid var(--line)'}}>Revisi</th>
+                  <th colSpan={2} style={{textAlign: 'center', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Perubahan</th>
+                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Keterangan</th>
                   {canEdit && <th rowSpan={2}>Aksi</th>}
                 </tr>
                 <tr>
-                  <th style={{background: '#FEF9E7', minWidth: 200}}>Sebelum</th>
-                  <th style={{background: '#FEF9E7', minWidth: 220}}>Sesudah</th>
+                  <th style={{minWidth: 200, borderRight: '1px solid var(--line)'}}>Sebelum</th>
+                  <th style={{minWidth: 220, borderRight: '1px solid var(--line)'}}>Sesudah</th>
                 </tr>
               </thead>
               <tbody>
