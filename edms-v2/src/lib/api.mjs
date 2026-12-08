@@ -55,9 +55,10 @@ export async function handle(req,segments){try{
    const rowsFound=await query(`SELECT v.id,v.document_id documentId,v.number,v.revision,v.summary,v.snapshot_json snapshotJson,v.created_at createdAt,YEAR(v.created_at) year,d.code,d.title,d.department,d.category,u.full_name actorName FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id LEFT JOIN users u ON u.id=v.actor_id WHERE ${clauses.join(' AND ')} ORDER BY ${orderSql} LIMIT 500`,args);
    const items=rowsFound.map(r=>{
     let snap={};try{snap=r.snapshotJson?JSON.parse(r.snapshotJson):{};}catch{}
+    if(snap.historyHidden)return null;
     const hm=snap.historyMeta||{};
     return {id:r.id,documentId:r.documentId,version:Number(r.number),revision:r.revision||'00',createdAt:r.createdAt,year:Number(r.year),department:r.department,code:r.code,title:r.title,pages:hm.pages||'-',beforeText:hm.beforeText||'-',afterText:hm.afterText||r.summary||'-',note:hm.note||'',actorName:r.actorName||'-'};
-   });
+   }).filter(Boolean);
    if(url.searchParams.get('export')==='csv'){
     const esc=v=>'"'+String(v??'').replaceAll('"','""').replace(/^[=+@-]/,"'$&")+'"';
     const fmtDate=v=>{try{const d=new Date(String(v).replace(' ','T'));return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;}catch{return String(v||'');}};
@@ -69,6 +70,29 @@ export async function handle(req,segments){try{
    const depts=await query("SELECT DISTINCT department FROM v2_documents WHERE status<>'Sampah' AND department<>'' ORDER BY department");
    const years=await query("SELECT DISTINCT YEAR(created_at) y FROM v2_versions ORDER BY y DESC");
    return response({items,departments:depts.map(x=>x.department),years:years.map(x=>Number(x.y)).filter(Boolean)});
+  }
+  if(method==='POST'&&key==='delete'){
+   requireEditor(user);
+   const data=await json(req);
+   const mode=data.mode==='all'?'all':'selected';
+   const ids=Array.isArray(data.ids)?data.ids.filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x)):[];
+   if(mode==='selected'&&!ids.length)fail('Pilih minimal satu baris riwayat untuk dihapus.',400);
+   let removed=0;
+   await withTransaction(async c=>{
+    const targets=mode==='all'
+     ?await rows(c,"SELECT v.id,v.snapshot_json FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id WHERE d.status<>'Sampah'")
+     :await rows(c,'SELECT id,snapshot_json FROM v2_versions WHERE id IN ('+ids.map(()=>'?').join(',')+')',ids);
+    for(const v of targets){
+     let snap={};try{snap=v.snapshot_json?JSON.parse(v.snapshot_json):{};}catch{}
+     if(!snap.historyHidden){
+      snap.historyHidden=true;
+      await rows(c,'UPDATE v2_versions SET snapshot_json=? WHERE id=?',[JSON.stringify(snap),v.id]);
+      removed++;
+     }
+    }
+    await audit(c,user,req,'CLEAR_REVISION_HISTORY',null,{mode,removed});
+   });
+   return response({ok:true,removed});
   }
   if(method==='PATCH'&&key){
    requireEditor(user);

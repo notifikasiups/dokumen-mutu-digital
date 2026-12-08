@@ -40,7 +40,35 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [editing, setEditing] = useState<HistoryItem | null>(null);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+
+  const selectedIds = items.filter(it => selected[it.id]).map(it => it.id);
+  const allSelected = items.length > 0 && selectedIds.length === items.length;
+
+  async function deleteHistory(mode: 'selected' | 'all') {
+    const msg = mode === 'all'
+      ? `Hapus SEMUA (${items.length}) baris dari Daftar Riwayat? Dokumen aktif dan file asli tidak ikut terhapus.`
+      : `Hapus ${selectedIds.length} baris terpilih dari Daftar Riwayat? Dokumen aktif dan file asli tidak ikut terhapus.`;
+    if (!window.confirm(msg)) return;
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v2/revision-history/delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({mode, ids: mode === 'selected' ? selectedIds : []})
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Gagal menghapus riwayat');
+      setSelected({});
+      await load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const queryString = () => {
     const p = new URLSearchParams();
@@ -174,6 +202,22 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
           </form>
         )}
 
+        {canEdit && items.length > 0 && (
+          <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12, padding: '8px 12px', borderRadius: 8, background: 'var(--surface-subtle)', border: '1px solid var(--line)'}}>
+            <span style={{fontSize: 12.5, color: 'var(--ink-secondary)'}}>
+              {selectedIds.length > 0 ? `${selectedIds.length} dari ${items.length} baris dipilih` : `Total ${items.length} baris riwayat`}
+            </span>
+            <div className={w.actions}>
+              <button type="button" className={w.danger} disabled={busy || selectedIds.length === 0} onClick={() => void deleteHistory('selected')}>
+                Hapus Terpilih ({selectedIds.length})
+              </button>
+              <button type="button" className={w.danger} disabled={busy} onClick={() => void deleteHistory('all')}>
+                Hapus Semua Riwayat
+              </button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <p role="status" className={w.empty}>Memuat daftar riwayat perubahan…</p>
         ) : !items.length ? (
@@ -183,6 +227,24 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
             <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 12.5}}>
               <thead>
                 <tr>
+                  {canEdit && (
+                    <th rowSpan={2} style={{textAlign: 'center', width: 38, borderRight: '1px solid var(--line)'}}>
+                      <input
+                        type="checkbox"
+                        aria-label="Pilih semua riwayat"
+                        checked={allSelected}
+                        onChange={e => {
+                          if (e.target.checked) {
+                            const next: Record<string, boolean> = {};
+                            items.forEach(it => { next[it.id] = true; });
+                            setSelected(next);
+                          } else {
+                            setSelected({});
+                          }
+                        }}
+                      />
+                    </th>
+                  )}
                   <th rowSpan={2} style={{textAlign: 'center', width: 42, borderRight: '1px solid var(--line)'}}>No</th>
                   <th rowSpan={2} style={{whiteSpace: 'nowrap', borderRight: '1px solid var(--line)'}}>Tanggal Perubahan</th>
                   <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Bidang</th>
@@ -201,6 +263,16 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
               <tbody>
                 {items.map((it, idx) => (
                   <tr key={it.id}>
+                    {canEdit && (
+                      <td style={{textAlign: 'center'}}>
+                        <input
+                          type="checkbox"
+                          aria-label={'Pilih riwayat ' + it.code}
+                          checked={!!selected[it.id]}
+                          onChange={e => setSelected(prev => ({...prev, [it.id]: e.target.checked}))}
+                        />
+                      </td>
+                    )}
                     <td style={{textAlign: 'center'}}>{idx + 1}</td>
                     <td className={w.nowrap}>{fmtDateDot(it.createdAt)}</td>
                     <td>{it.department}</td>
