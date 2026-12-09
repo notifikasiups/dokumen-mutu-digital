@@ -40,6 +40,82 @@ export async function handle(req,segments){try{
   const result=response({user:{id:u.id,username:u.username,fullName:u.fullName,role:u.role,bidang:u.bidang}});result.cookies.set(cookie(),await token({uid:u.id}),{httpOnly:true,secure:process.env.COOKIE_SECURE==='true'||url.protocol==='https:',sameSite:'lax',path:'/',maxAge:28800});await audit(null,u,req,'LOGIN');return result;
  }
  const user=await actor(req);
+ if(area==='revision-history'){
+  if(method==='GET'&&!key){
+   const dept=url.searchParams.get('department')?.trim()||'';
+   const year=url.searchParams.get('year')?.trim()||'';
+   const search=url.searchParams.get('search')?.trim()||'';
+   const sort=url.searchParams.get('sort')||'date';
+   const clauses=["d.status<>'Sampah'"];
+   const args=[];
+   if(dept){clauses.push('d.department=?');args.push(dept);}
+   if(year&&/^\d{4}$/.test(year)){clauses.push('YEAR(v.created_at)=?');args.push(Number(year));}
+   if(search){const term='%'+search+'%';clauses.push('(d.code LIKE ? OR d.title LIKE ? OR d.department LIKE ? OR v.summary LIKE ? OR v.revision LIKE ?)');args.push(term,term,term,term,term);}
+   const orderSql=sort==='department'?'d.department ASC, v.created_at DESC':sort==='year'?'YEAR(v.created_at) DESC, d.department ASC, v.created_at DESC':'v.created_at DESC, v.number DESC';
+   const rowsFound=await query(`SELECT v.id,v.document_id documentId,v.number,v.revision,v.summary,v.snapshot_json snapshotJson,v.created_at createdAt,YEAR(v.created_at) year,d.code,d.title,d.department,d.category,u.full_name actorName FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id LEFT JOIN users u ON u.id=v.actor_id WHERE ${clauses.join(' AND ')} ORDER BY ${orderSql} LIMIT 500`,args);
+   const items=rowsFound.map(r=>{
+    let snap={};try{snap=r.snapshotJson?JSON.parse(r.snapshotJson):{};}catch{}
+    if(snap.historyHidden)return null;
+    const hm=snap.historyMeta||{};
+    return {id:r.id,documentId:r.documentId,version:Number(r.number),revision:r.revision||'00',createdAt:r.createdAt,year:Number(r.year),department:r.department,code:r.code,title:r.title,pages:hm.pages||'-',beforeText:hm.beforeText||'-',afterText:hm.afterText||r.summary||'-',note:hm.note||'',actorName:r.actorName||'-'};
+   }).filter(Boolean);
+   if(url.searchParams.get('export')==='csv'){
+    const esc=v=>'"'+String(v??'').replaceAll('"','""').replace(/^[=+@-]/,"'$&")+'"';
+    const fmtDate=v=>{try{const d=new Date(String(v).replace(' ','T'));return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()}`;}catch{return String(v||'');}};
+    const header=['No','Tanggal Perubahan','Bidang','Halaman','No Dokumen','Judul Dokumen','Revisi','Perubahan - Sebelum','Perubahan - Sesudah','Keterangan'];
+    const csv='\uFEFF'+[header,...items.map((it,i)=>[i+1,fmtDate(it.createdAt),it.department,it.pages,it.code,it.title,it.revision,it.beforeText,it.afterText,it.note])].map(row=>row.map(esc).join(',')).join('\r\n');
+    const today=new Date().toISOString().slice(0,10);
+    return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="Riwayat-Perubahan-Dokumen-Mutu-${today}.csv"`,'Cache-Control':'private, no-store'}});
+   }
+   const depts=await query("SELECT DISTINCT department FROM v2_documents WHERE status<>'Sampah' AND department<>'' ORDER BY department");
+   const years=await query("SELECT DISTINCT YEAR(created_at) y FROM v2_versions ORDER BY y DESC");
+   return response({items,departments:depts.map(x=>x.department),years:years.map(x=>Number(x.y)).filter(Boolean)});
+  }
+  if(method==='POST'&&key==='delete'){
+   requireEditor(user);
+   const data=await json(req);
+   const mode=data.mode==='all'?'all':'selected';
+   const ids=Array.isArray(data.ids)?data.ids.filter(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x)):[];
+   if(mode==='selected'&&!ids.length)fail('Pilih minimal satu baris riwayat untuk dihapus.',400);
+   let removed=0;
+   await withTransaction(async c=>{
+    const targets=mode==='all'
+     ?await rows(c,"SELECT v.id,v.snapshot_json FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id WHERE d.status<>'Sampah'")
+     :await rows(c,'SELECT id,snapshot_json FROM v2_versions WHERE id IN ('+ids.map(()=>'?').join(',')+')',ids);
+    for(const v of targets){
+     let snap={};try{snap=v.snapshot_json?JSON.parse(v.snapshot_json):{};}catch{}
+     if(!snap.historyHidden){
+      snap.historyHidden=true;
+      await rows(c,'UPDATE v2_versions SET snapshot_json=? WHERE id=?',[JSON.stringify(snap),v.id]);
+      removed++;
+     }
+    }
+    await audit(c,user,req,'CLEAR_REVISION_HISTORY',null,{mode,removed});
+   });
+   return response({ok:true,removed});
+  }
+  if(method==='PATCH'&&key){
+   requireEditor(user);
+   const verId=uuid(key);
+   const data=await json(req);
+   await withTransaction(async c=>{
+    const [v]=await rows(c,'SELECT v.*,d.department,d.owner_id FROM v2_versions v JOIN v2_documents d ON d.id=v.document_id WHERE v.id=? FOR UPDATE',[verId]);
+    if(!v)fail('Baris riwayat tidak ditemukan',404);
+    requireEditor(user,{ownerId:v.owner_id,department:v.department});
+    let snap={};try{snap=v.snapshot_json?JSON.parse(v.snapshot_json):{};}catch{}
+    snap.historyMeta={
+     pages:String(data.pages??'-').slice(0,120),
+     beforeText:String(data.beforeText??'-').slice(0,4000),
+     afterText:String(data.afterText??v.summary??'-').slice(0,4000),
+     note:String(data.note??'').slice(0,1000)
+    };
+    await rows(c,'UPDATE v2_versions SET snapshot_json=? WHERE id=?',[JSON.stringify(snap),verId]);
+    await audit(c,user,req,'EDIT_REVISION_HISTORY',v.document_id,{versionId:verId,version:v.number});
+   });
+   return response({ok:true});
+  }
+  fail('Metode Daftar Riwayat tidak didukung',405);
+ }
  if(area==='document-map'){
   if(method==='GET'&&!key)return response(await listDocumentMap());
   if(method==='PATCH'&&key)return response(await updateDocumentMap(key,await json(req),user,req));
@@ -105,6 +181,24 @@ export async function handle(req,segments){try{
   if(key&&operation==='review'&&method==='POST')return response(await markDocumentReviewed(key,await json(req),user,req));
   if(key&&operation==='review-schedule'&&method==='PATCH')return response(await scheduleDocumentReview(key,await json(req),user,req));
   if(key&&operation==='review-reset'&&method==='POST')return response(await resetDocumentReview(key,await json(req),user,req));
+  if(key&&operation==='versions'&&segments[3]&&method==='PATCH'){
+   const docId=uuid(key),verNum=Number(segments[3]);
+   if(!Number.isInteger(verNum)||verNum<1)fail('Nomor versi tidak valid',400);
+   const data=await json(req);
+   const nextRev=text(String(data.revision??''),40);
+   const nextSummary=text(String(data.summary??''),2000);
+   await withTransaction(async c=>{
+    const [d]=await rows(c,'SELECT * FROM v2_documents WHERE id=? FOR UPDATE',[docId]);
+    if(!d)fail('Dokumen tidak ditemukan',404);
+    requireEditor(user,{ownerId:d.owner_id,department:d.department});
+    const [v]=await rows(c,'SELECT * FROM v2_versions WHERE document_id=? AND number=? FOR UPDATE',[docId,verNum]);
+    if(!v)fail('Versi tidak ditemukan',404);
+    await rows(c,'UPDATE v2_versions SET revision=?,summary=? WHERE id=?',[nextRev,nextSummary,v.id]);
+    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[docId]);
+    await audit(c,user,req,'EDIT_VERSION',docId,{version:verNum,oldRevision:v.revision,newRevision:nextRev,summary:nextSummary});
+   });
+   return response({ok:true,version:verNum,revision:nextRev,summary:nextSummary});
+  }
   if(key&&operation==='versions'&&segments[3]&&method==='DELETE'){
    if(user.role!=='Super user')fail('Hanya Super user yang dapat menghapus versi arsip.',403);
    const docId=uuid(key),verNum=Number(segments[3]);
@@ -120,8 +214,20 @@ export async function handle(req,segments){try{
     for(const f of files)removedFiles.push(f.disk_path);
     await rows(c,'DELETE FROM v2_files WHERE version_id=?',[v.id]);
     await rows(c,'DELETE FROM v2_versions WHERE id=?',[v.id]);
-    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[docId]);
-    await audit(c,user,req,'DELETE_VERSION',docId,{version:verNum,revision:v.revision,deletedFiles:files.length});
+    // Rapikan penomoran versi yang tersisa secara otomatis menjadi 1, 2, 3, ...
+    const remaining=await rows(c,'SELECT id,number FROM v2_versions WHERE document_id=? ORDER BY number ASC',[docId]);
+    let newActive=Number(d.active_version),newReviewed=d.last_reviewed_version==null?null:Number(d.last_reviewed_version);
+    for(let i=0;i<remaining.length;i++){
+     await rows(c,'UPDATE v2_versions SET number=? WHERE id=?',[10000+i+1,remaining[i].id]);
+    }
+    for(let i=0;i<remaining.length;i++){
+     const seq=i+1;
+     if(Number(remaining[i].number)===Number(d.active_version))newActive=seq;
+     if(newReviewed!==null&&Number(remaining[i].number)===Number(d.last_reviewed_version))newReviewed=seq;
+     await rows(c,'UPDATE v2_versions SET number=? WHERE id=?',[seq,remaining[i].id]);
+    }
+    await rows(c,'UPDATE v2_documents SET active_version=?,last_reviewed_version=?,lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[newActive,newReviewed,docId]);
+    await audit(c,user,req,'DELETE_VERSION',docId,{version:verNum,revision:v.revision,deletedFiles:files.length,renumberedCount:remaining.length});
    });
    for(const rel of removedFiles){await fs.unlink(safePath(rel)).catch(()=>{});}
    return response({ok:true,deletedVersion:verNum});
@@ -215,6 +321,16 @@ export async function handle(req,segments){try{
   if(operation==='convert'&&method==='POST'){
    requireEditor(user,{department:f.department});
    const data=await json(req);const target=data.target;if(!((f.extension==='pdf'&&target==='docx')||(['docx','xlsx'].includes(f.extension)&&target==='pdf')))fail('Arah konversi tidak didukung');const [existing]=await query('SELECT id FROM v2_files WHERE source_id=? AND extension=?',[f.id,target]);if(existing)return response({fileId:existing.id});const jobId=await withTransaction(async c=>{await rows(c,'SELECT id FROM v2_files WHERE id=? FOR UPDATE',[f.id]);const [old]=await rows(c,"SELECT id FROM v2_jobs WHERE source_id=? AND target=? AND state IN ('queued','running')",[f.id,target]);if(old)return old.id;const next=id();await rows(c,"INSERT INTO v2_jobs(id,actor_id,kind,source_id,target) VALUES(?,?,'convert',?,?)",[next,user.id,f.id,target]);await audit(c,user,req,'REQUEST_CONVERSION',f.document_id,{sourceId:f.id,target,jobId:next});return next;});return response({jobId});
+  }
+  if(method==='DELETE'&&!operation){
+   requireEditor(user,{ownerId:f.owner_id,department:f.department});
+   await withTransaction(async c=>{
+    await rows(c,'DELETE FROM v2_files WHERE id=?',[f.id]);
+    await rows(c,'UPDATE v2_documents SET lock_version=lock_version+1,updated_at=NOW(3) WHERE id=?',[f.document_id]);
+    await audit(c,user,req,'DELETE_FILE',f.document_id,{fileId:f.id,name:f.name,origin:f.origin});
+   });
+   await fs.unlink(safePath(f.disk_path)).catch(()=>{});
+   return response({ok:true,deletedFileId:f.id});
   }
   if(operation==='ticket'&&method==='POST'){const data=await json(req);if(f.origin==='converted'&&f.extension==='docx'&&data.acknowledged!==true)fail('Peringatan konversi harus dikonfirmasi',400);await audit(null,user,req,'ACKNOWLEDGE_CONVERSION',f.document_id,{fileId:f.id});return response({ticket:await token({uid:user.id,fileId:f.id},'download','2m')});}
   if(method==='GET'){

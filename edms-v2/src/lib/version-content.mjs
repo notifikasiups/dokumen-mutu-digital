@@ -104,25 +104,84 @@ async function pdfLocations(data){
  try{
   if((await parser.getInfo()).total>500)tooLarge();
   const info=await parser.getInfo({parsePageInfo:true}),pages=new Map();
+  const textResult=await parser.getText().catch(()=>null);
+  const pageTexts=new Map((textResult?.pages||[]).map(p=>[Number(p.num),String(p.text||'').replace(/\s+/g,' ').trim()]));
   for(const p of info.pages){
-   const scale=Math.min(1,768/Math.max(p.width,p.height));
-   if(!Number.isFinite(scale)||scale<=0)fail('Ukuran halaman PDF tidak valid.',422);
-   const image=await parser.getScreenshot({partial:[p.pageNumber],scale,imageDataUrl:false,imageBuffer:true});
-   pages.set('Halaman '+p.pageNumber,hash(image.pages[0].data));
+   const txt=pageTexts.get(p.pageNumber)||'';
+   if(txt){
+    pages.set('Halaman '+p.pageNumber,{key:hash(txt),text:txt});
+   }else{
+    const scale=Math.min(1,768/Math.max(p.width,p.height));
+    if(!Number.isFinite(scale)||scale<=0)fail('Ukuran halaman PDF tidak valid.',422);
+    const image=await parser.getScreenshot({partial:[p.pageNumber],scale,imageDataUrl:false,imageBuffer:true});
+    pages.set('Halaman '+p.pageNumber,{key:hash(image.pages[0].data),text:'Perubahan visual pada halaman (PDF pindai)'});
+   }
   }
   return pages;
  }finally{await parser.destroy();}
 }
+async function docxParagraphList(data){
+ const zip=await openOffice(data),list=[];
+ let paragraph='',index=0,inText=false;
+ await parsePart(zip,'word/document.xml',{
+  open(tag){if(tag==='p'){paragraph='';index++;}if(tag==='t')inText=true;if(tag==='tab')paragraph+='\t';if(tag==='br')paragraph+='\n';},
+  text(v){if(inText)paragraph+=v;},
+  close(tag){if(tag==='t')inText=false;if(tag==='p'){const cleaned=paragraph.replace(/\s+/g,' ').trim();if(cleaned)list.push({index,text:cleaned});}}
+ });
+ return list;
+}
+function diffDocxParagraphs(beforeList,afterList){
+ // Trim common prefix & suffix first for speed, then run LCS on the middle slice.
+ let start=0;
+ while(start<beforeList.length&&start<afterList.length&&beforeList[start].text===afterList[start].text)start++;
+ let endB=beforeList.length-1,endA=afterList.length-1;
+ while(endB>=start&&endA>=start&&beforeList[endB].text===afterList[endA].text){endB--;endA--;}
+ const a=beforeList.slice(start,endB+1),b=afterList.slice(start,endA+1);
+ const m=a.length,n=b.length;
+ const rawOps=[];
+ if(m*n<=400000){
+  const dp=Array.from({length:m+1},()=>new Int32Array(n+1));
+  for(let i=m-1;i>=0;i--)for(let j=n-1;j>=0;j--)dp[i][j]=a[i].text===b[j].text?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  let i=0,j=0;
+  while(i<m&&j<n){
+   if(a[i].text===b[j].text){i++;j++;}
+   else if(dp[i+1][j]>=dp[i][j+1]){rawOps.push({op:'del',item:a[i++]});}
+   else{rawOps.push({op:'ins',item:b[j++]});}
+  }
+  while(i<m)rawOps.push({op:'del',item:a[i++]});
+  while(j<n)rawOps.push({op:'ins',item:b[j++]});
+ }else{
+  for(const item of a)rawOps.push({op:'del',item});
+  for(const item of b)rawOps.push({op:'ins',item});
+ }
+ // Pair adjacent del+ins as a single modification row
+ const changes=[];let total=0;
+ for(let k=0;k<rawOps.length;k++){
+  const cur=rawOps[k],next=rawOps[k+1];
+  total++;
+  if(cur.op==='del'&&next?.op==='ins'){
+   if(changes.length<100)changes.push({location:'Paragraf '+next.item.index,before:snippet(cur.item.text),after:snippet(next.item.text)});
+   k++;
+  }else if(cur.op==='del'){
+   if(changes.length<100)changes.push({location:'Paragraf '+cur.item.index+' (dihapus)',before:snippet(cur.item.text),after:null});
+  }else{
+   if(changes.length<100)changes.push({location:'Paragraf '+cur.item.index+' (ditambahkan)',before:null,after:snippet(cur.item.text)});
+  }
+ }
+ return {changes,total};
+}
 export async function compareContent(ext,before,after){
  if(!['pdf','xlsx','docx'].includes(ext))fail('Format perbandingan tidak didukung.',422);
+ if(ext==='docx')return diffDocxParagraphs(await docxParagraphList(before),await docxParagraphList(after));
  const read=ext==='pdf'?pdfLocations:data=>officeLocations(ext,data);
  const old=await read(before),current=await read(after),changes=[];let total=0;
  for(const location of new Set([...old.keys(),...current.keys()])){
   const a=old.get(location),b=current.get(location);
-  if(a===b)continue;
+  const keyA=ext==='pdf'?a?.key:a,keyB=ext==='pdf'?b?.key:b;
+  if(keyA===keyB)continue;
   total++;
   if(changes.length<100){
-   const label=value=>value===undefined?null:ext==='pdf'?'Lihat halaman':snippet(value);
+   const label=value=>value===undefined?null:ext==='pdf'?snippet(value.text):snippet(value);
    changes.push({location,before:label(a),after:label(b)});
   }
  }

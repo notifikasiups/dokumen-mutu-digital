@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
 import JSZip from 'jszip';
 import {SaxesParser} from 'saxes';
-import {PDFDocument} from 'pdf-lib';
+import {PDFDocument, StandardFonts} from 'pdf-lib';
 import {id, hash, safePath, fail, text, editable, ensure} from './core.mjs';
 import {query, rows, withTransaction} from './db.mjs';
 import {document, publish} from './documents.mjs';
@@ -130,10 +130,14 @@ export async function applyPdfSignature(fileId, payload, user, req) {
 
   if (payload.signerName && String(payload.signerName).trim()) {
     const label = String(payload.signerName).trim().slice(0, 80);
+    const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+    const textWidth = font.widthOfTextAtSize(label, 9);
+    const centeredX = Math.max(4, Math.min(pageWidth - textWidth - 4, drawX + (drawWidth - textWidth) / 2));
     page.drawText(label, {
-      x: drawX,
-      y: Math.max(4, drawY - 11),
-      size: 9
+      x: centeredX,
+      y: Math.max(4, drawY - 12),
+      size: 9,
+      font
     });
   }
 
