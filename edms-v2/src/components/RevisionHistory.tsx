@@ -223,12 +223,12 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
         ) : !items.length ? (
           <p className={w.empty}>Belum ada data riwayat perubahan yang sesuai filter.</p>
         ) : (
-          <div className={w.tableScroll}>
-            <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 12.5}}>
-              <thead>
+          <div className={w.tableScroll} style={{maxHeight: '62vh', overflow: 'auto', position: 'relative'}}>
+            <table style={{width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 12.5}}>
+              <thead style={{position: 'sticky', top: 0, zIndex: 3}}>
                 <tr>
                   {canEdit && (
-                    <th rowSpan={2} style={{textAlign: 'center', width: 38, borderRight: '1px solid var(--line)'}}>
+                    <th rowSpan={2} style={{textAlign: 'center', width: 36, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>
                       <input
                         type="checkbox"
                         aria-label="Pilih semua riwayat"
@@ -245,19 +245,21 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
                       />
                     </th>
                   )}
-                  <th rowSpan={2} style={{textAlign: 'center', width: 42, borderRight: '1px solid var(--line)'}}>No</th>
-                  <th rowSpan={2} style={{whiteSpace: 'nowrap', borderRight: '1px solid var(--line)'}}>Tanggal Perubahan</th>
-                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Bidang</th>
-                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Halaman</th>
-                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>No Dokumen</th>
-                  <th rowSpan={2} style={{textAlign: 'center', borderRight: '1px solid var(--line)'}}>Revisi</th>
-                  <th colSpan={2} style={{textAlign: 'center', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Perubahan</th>
-                  <th rowSpan={2} style={{borderRight: '1px solid var(--line)'}}>Keterangan</th>
-                  {canEdit && <th rowSpan={2}>Aksi</th>}
+                  <th rowSpan={2} style={{textAlign: 'center', width: 40, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>No</th>
+                  <th rowSpan={2} style={{whiteSpace: 'nowrap', background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Tanggal Perubahan</th>
+                  <th rowSpan={2} style={{minWidth: 130, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Bidang</th>
+                  <th rowSpan={2} style={{background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Halaman</th>
+                  <th rowSpan={2} style={{minWidth: 150, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>No Dokumen</th>
+                  <th rowSpan={2} style={{textAlign: 'center', background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Revisi</th>
+                  <th colSpan={2} style={{textAlign: 'center', background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Perubahan</th>
+                  <th rowSpan={2} style={{minWidth: 100, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Keterangan</th>
+                  {canEdit && (
+                    <th rowSpan={2} style={{position: 'sticky', right: 0, zIndex: 4, background: 'var(--surface-subtle)', borderLeft: '1px solid var(--line)', borderBottom: '1px solid var(--line)', boxShadow: '-4px 0 8px rgba(15, 23, 42, 0.06)'}}>Aksi</th>
+                  )}
                 </tr>
                 <tr>
-                  <th style={{minWidth: 200, borderRight: '1px solid var(--line)'}}>Sebelum</th>
-                  <th style={{minWidth: 220, borderRight: '1px solid var(--line)'}}>Sesudah</th>
+                  <th style={{minWidth: 150, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Sebelum</th>
+                  <th style={{minWidth: 170, background: 'var(--surface-subtle)', borderRight: '1px solid var(--line)', borderBottom: '1px solid var(--line)'}}>Sesudah</th>
                 </tr>
               </thead>
               <tbody>
@@ -288,7 +290,7 @@ export function RevisionHistory({canEdit, onOpen}: {canEdit: boolean; onOpen: (d
                     <td style={{whiteSpace: 'pre-wrap'}}>{it.afterText}</td>
                     <td>{it.note || '-'}</td>
                     {canEdit && (
-                      <td>
+                      <td style={{position: 'sticky', right: 0, zIndex: 1, background: '#fff', borderLeft: '1px solid var(--line)', boxShadow: '-4px 0 8px rgba(15, 23, 42, 0.06)'}}>
                         <button type="button" className={w.secondary} style={{minHeight: 28, padding: '3px 8px', fontSize: 11.5}} onClick={() => setEditing(it)}>
                           Edit
                         </button>
