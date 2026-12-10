@@ -17,7 +17,6 @@ type PolicyDoc = {
 };
 
 const LEMBAGA_LIST = ['KAN', 'DJK', 'BNSP'] as const;
-const SUB_LIST = ['LSP', 'LSK'] as const;
 
 function fmtDate(value: string) {
   try {
@@ -39,8 +38,6 @@ export function PolicyLembagaView({
   onOpen: (id: string) => void;
 }) {
   const [lembaga, setLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
-  const [sub, setSub] = useState<(typeof SUB_LIST)[number]>('LSP');
-  const [openList, setOpenList] = useState(true);
   const [search, setSearch] = useState('');
   const [docs, setDocs] = useState<PolicyDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -52,25 +49,18 @@ export function PolicyLembagaView({
   const rowUploadRef = useRef<HTMLInputElement>(null);
   const [uploadTarget, setUploadTarget] = useState<PolicyDoc | null>(null);
 
-  const scopePath = `${menu}/Lembaga/${lembaga}/${sub}`;
+  const scopePath = `${menu}/Lembaga/${lembaga}`;
 
   const load = async () => {
     setLoading(true);
     setError('');
     try {
-      const r = await fetch(`/api/v2/folders?search=${encodeURIComponent(search.trim() || lembaga)}&category=${encodeURIComponent(menu + '/Lembaga')}`);
+      const qs = new URLSearchParams({category: scopePath, limit: '200'});
+      if (search.trim()) qs.set('search', search.trim());
+      const r = await fetch(`/api/v2/documents?${qs.toString()}`);
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Gagal memuat daftar dokumen');
-      const all: PolicyDoc[] = d.searchResults || [];
-      const filtered = all.filter(item => {
-        const fp = String(item.folderPath || '').toLowerCase();
-        const matchesScope = fp.includes(`/${lembaga.toLowerCase()}/${sub.toLowerCase()}`) || fp.endsWith(`/${lembaga.toLowerCase()}/${sub.toLowerCase()}`);
-        if (!matchesScope) return false;
-        if (!search.trim()) return true;
-        const q = search.trim().toLowerCase();
-        return item.title.toLowerCase().includes(q) || item.code.toLowerCase().includes(q);
-      });
-      setDocs(filtered);
+      setDocs(d.documents || []);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -78,7 +68,7 @@ export function PolicyLembagaView({
     }
   };
 
-  useEffect(() => { void load(); }, [menu, lembaga, sub]);
+  useEffect(() => { void load(); }, [menu, lembaga]);
 
   async function uploadFile(file: File, targetDoc: PolicyDoc | null, customTitle?: string, customCode?: string) {
     setBusy(true);
@@ -101,7 +91,7 @@ export function PolicyLembagaView({
             department: userDepartment || 'BMK',
             kind: 'Manual Mutu',
             policySection: `${menu}/Lembaga`,
-            category: `${menu}/Lembaga/${lembaga}/${sub}`,
+            category: scopePath,
             revision: '00',
             summary: `Unggah baru pada ${scopePath}`
           };
@@ -131,8 +121,9 @@ export function PolicyLembagaView({
       const comp = await compRes.json();
       if (!compRes.ok) throw new Error(comp.error || 'Gagal menyelesaikan upload');
 
-      setNotice(targetDoc ? `Dokumen "${targetDoc.title}" diperbarui dengan file terbaru.` : `Dokumen baru dikirim ke ${scopePath}.`);
+      setNotice(targetDoc ? `Dokumen "${targetDoc.title}" diperbarui dengan file terbaru.` : `Dokumen baru berhasil diunggah ke ${scopePath}.`);
       setAdding(false);
+      await load();
       setTimeout(() => void load(), 1500);
     } catch (e: any) {
       setError(e.message);
@@ -180,7 +171,7 @@ export function PolicyLembagaView({
       <div className={w.pageHead}>
         <div>
           <h1>{menu} / Lembaga</h1>
-          <p>Pilih lembaga (KAN, DJK, BNSP) dan unit (LSP / LSK) untuk melihat, memperbarui, atau mengoreksi judul dan nomor surat.</p>
+          <p>Pilih lembaga (KAN, DJK, BNSP) untuk melihat, mengunggah, memperbarui, atau mengoreksi judul dan nomor surat.</p>
         </div>
         <button type="button" className={w.secondary} onClick={load} disabled={loading || busy}>
           <IconRefresh size={15} />Muat ulang
@@ -207,26 +198,10 @@ export function PolicyLembagaView({
           <div style={{display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap'}}>
             <label style={{display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 650, color: 'var(--pln-deep)'}}>
               Lembaga:
-              <select value={lembaga} onChange={e => { setLembaga(e.target.value as any); setOpenList(true); }} style={{minWidth: 140, fontWeight: 650}}>
+              <select value={lembaga} onChange={e => setLembaga(e.target.value as any)} style={{minWidth: 150, fontWeight: 650}}>
                 {LEMBAGA_LIST.map(l => <option key={l} value={l}>{l}</option>)}
               </select>
             </label>
-
-            <div style={{display: 'inline-flex', gap: 6}}>
-              {SUB_LIST.map(sItem => (
-                <button
-                  key={sItem}
-                  type="button"
-                  className={sub === sItem ? w.primary : w.secondary}
-                  onClick={() => {
-                    if (sub === sItem) setOpenList(v => !v);
-                    else { setSub(sItem); setOpenList(true); }
-                  }}
-                >
-                  {sItem}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
@@ -242,7 +217,7 @@ export function PolicyLembagaView({
             </form>
             {canUpload && (
               <button type="button" className={w.primary} onClick={() => setAdding(v => !v)} disabled={busy}>
-                <IconPlus size={15} />Tambah di {lembaga} {sub}
+                <IconPlus size={15} />Tambah di {lembaga}
               </button>
             )}
           </div>
@@ -260,10 +235,10 @@ export function PolicyLembagaView({
               void uploadFile(file, null, String(fd.get('title') || '').trim(), String(fd.get('code') || '').trim());
             }}
           >
-            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Tambah Dokumen Baru — {lembaga} / {sub}</h3>
+            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Tambah Dokumen Baru — {lembaga}</h3>
             <div className={w.formGrid}>
               <label>Judul Dokumen<input name="title" maxLength={500} placeholder="Opsional (otomatis dari nama file)" /></label>
-              <label>Nomor Surat<input name="code" maxLength={160} placeholder="Contoh: 001/KAN/LSP/2026" /></label>
+              <label>Nomor Surat<input name="code" maxLength={160} placeholder="Contoh: 001/KAN/2026" /></label>
             </div>
             <label>Pilih File (PDF / Word .docx)<input type="file" name="file" accept=".pdf,.docx" required /></label>
             <div className={w.actions}>
@@ -287,18 +262,17 @@ export function PolicyLembagaView({
           </form>
         )}
 
-        {openList && (
-          <div style={{border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden'}}>
-            <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#F7FBFD', borderBottom: '1px solid var(--line)', fontSize: 13, fontWeight: 680, color: 'var(--pln-deep)'}}>
-              <span>Daftar {menu} · {lembaga} — {sub} ({docs.length} dokumen)</span>
-              <span style={{fontSize: 11.5, fontWeight: 500, color: 'var(--muted)'}}>Scroll ke bawah jika data lebih dari 10</span>
-            </div>
+        <div style={{border: '1px solid var(--line)', borderRadius: 10, overflow: 'hidden'}}>
+          <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', background: '#F7FBFD', borderBottom: '1px solid var(--line)', fontSize: 13, fontWeight: 680, color: 'var(--pln-deep)'}}>
+            <span>Daftar {menu} · {lembaga} ({docs.length} dokumen)</span>
+            <span style={{fontSize: 11.5, fontWeight: 500, color: 'var(--muted)'}}>Scroll ke bawah jika data lebih dari 10</span>
+          </div>
 
-            {loading ? (
-              <p role="status" className={w.empty}>Memuat daftar {lembaga} {sub}…</p>
-            ) : !docs.length ? (
-              <p className={w.empty}>Belum ada dokumen pada {lembaga} — {sub}. Klik &ldquo;Tambah di {lembaga} {sub}&rdquo; untuk mengunggah.</p>
-            ) : (
+          {loading ? (
+            <p role="status" className={w.empty}>Memuat daftar {lembaga}…</p>
+          ) : !docs.length ? (
+            <p className={w.empty}>Belum ada dokumen pada {lembaga}. Klik &ldquo;Tambah di {lembaga}&rdquo; untuk mengunggah.</p>
+          ) : (
               <div style={{maxHeight: 520, overflowY: 'auto'}}>
                 <table style={{width: '100%', borderCollapse: 'collapse', fontSize: 13}}>
                   <thead>
@@ -358,9 +332,8 @@ export function PolicyLembagaView({
                   </tbody>
                 </table>
               </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </section>
     </>
   );
