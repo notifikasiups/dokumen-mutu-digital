@@ -89,6 +89,7 @@ async function collectEntries(sourceDir) {
 }
 
 await ensure();
+await query("INSERT IGNORE INTO v2_master_values(type,value,is_active) VALUES('department','Semua Bidang',1)").catch(() => {});
 
 const [adminUser] = await query(
   "SELECT u.id,u.username,u.full_name fullName,u.bidang,r.name role FROM users u JOIN roles r ON r.id=u.role_id WHERE u.is_active=1 AND r.name IN ('super_admin','admin') ORDER BY u.id LIMIT 1"
