@@ -1,7 +1,7 @@
 'use client';
-import {useEffect,useRef,useState,FormEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,FormEvent} from 'react';
 import {useResource} from './useResource';
-import {IconArrowLeft,IconDownload,IconFileText,IconPlus,IconRefresh} from './Icons';
+import {IconArrowLeft,IconDownload,IconFileText,IconPlus,IconRefresh,IconSearch} from './Icons';
 import s from './Forms.module.css';
 import w from '../app/workspace.module.css';
 type ZohoForm={slug:string;title:string;zohoUrl:string|null;entries:number;lastAt:string|null;hasKey:boolean;webhookKey?:string|null};
@@ -25,11 +25,15 @@ export function FormsWorkspace({user}:{user:{role:string}}){
  if(open)return <Entries key={open} slug={open} admin={user.role==='Super user'} back={()=>{setOpen(null);list.reload();}}/>;
  const forms=list.data?.forms||[];
  return <>
-  <div className={w.pageHead}><div><h1>Form</h1><p>Form diisi di Zoho Forms. Setiap entri baru otomatis masuk ke sini dalam hitungan detik.</p></div></div>
+  <div className={w.pageHead}><div><h1>Form</h1><p>Form diisi di Zoho Forms. Setiap entri baru otomatis masuk ke sini secara realtime dalam hitungan detik.</p></div></div>
   <section className={w.panel}>{list.loading&&!list.data?<p role="status" className={w.empty}>Memuat form…</p>:list.error?<div role="alert" className={w.error}>{list.error}<button onClick={list.reload}>Coba lagi</button></div>:!forms.length?<p className={w.empty}>Belum ada form Zoho yang terdaftar.</p>:
    <ul className={s.directory} aria-label="Daftar form">
     {forms.map(f=><li key={f.slug}>
-     <div><strong>{f.title}</strong><p>{f.entries} entri · Entri terakhir {when(f.lastAt)}</p>{!f.hasKey&&<span className={w.badge}>Webhook belum aktif</span>}</div>
+     <div>
+      <button type="button" className={w.docTitle} style={{fontSize:14.5,textAlign:'left'}} onClick={()=>setOpen(f.slug)}>{f.title}</button>
+      <p>{f.entries} entri · Entri terakhir {when(f.lastAt)}</p>
+      {!f.hasKey&&<span className={w.badge}>Webhook belum aktif</span>}
+     </div>
      <div className={s.actions}>{f.zohoUrl&&<a className={w.textButton} href={f.zohoUrl} target="_blank" rel="noopener noreferrer">Buka di Zoho</a>}<button className={w.secondary} onClick={()=>setOpen(f.slug)}>Lihat entri</button></div>
     </li>)}
    </ul>}
@@ -40,6 +44,7 @@ export function FormsWorkspace({user}:{user:{role:string}}){
 
 function Entries({slug,admin,back}:{slug:string;admin:boolean;back:()=>void}){
  const [page,setPage]=useState(1),[selected,setSelected]=useState<Entry|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [search,setSearch]=useState(''),[dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState('');
  const file=useRef<HTMLInputElement>(null);
  const list=useResource<{title:string;zohoUrl:string|null;total:number;entries:Entry[]}>(`zoho-forms/${slug}/entries?page=${page}`);
  useAutoReload(list.reload);
@@ -56,22 +61,79 @@ function Entries({slug,admin,back}:{slug:string;admin:boolean;back:()=>void}){
   try{await send(`zoho-forms/${slug}/entries/${e.id}`,'DELETE');setSelected(null);setNotice('Entri dihapus.');list.reload();}catch(err:any){setError(err.message);}finally{setBusy(false);}
  }
  const d=list.data,entries=d?.entries||[],pages=Math.max(1,Math.ceil((d?.total||0)/50));
- // Show a compact preview; the entry detail and Excel export retain every field.
- const cols=[...new Set(entries.flatMap(e=>Object.keys(e.payload)))].slice(0,2);
+ const cols=useMemo(()=>[...new Set(entries.flatMap(e=>Object.keys(e.payload)))],[entries]);
+ const todayIso=new Date().toISOString().slice(0,10);
+ const todayCount=useMemo(()=>entries.filter(e=>String(e.receivedAt||'').slice(0,10)===todayIso).length,[entries,todayIso]);
+ const filteredEntries=useMemo(()=>{
+  const q=search.trim().toLowerCase();
+  return entries.filter(e=>{
+   const dt=String(e.receivedAt||'').slice(0,10);
+   if(dateFrom&&dt<dateFrom)return false;
+   if(dateTo&&dt>dateTo)return false;
+   if(!q)return true;
+   if(when(e.receivedAt).toLowerCase().includes(q))return true;
+   return Object.entries(e.payload).some(([k,v])=>k.toLowerCase().includes(q)||cell(v).toLowerCase().includes(q));
+  });
+ },[entries,search,dateFrom,dateTo]);
  return <>
   <button className={w.back} onClick={back}><IconArrowLeft/>Kembali ke daftar form</button>
-  <div className={w.pageHead}><div><h1>{d?.title||'Entri form'}</h1><p>{d?d.total+' entri. Diperbarui otomatis tiap 10 detik.':'…'}</p></div><div className={s.exportActions}><button className={w.secondary} onClick={list.reload}><IconRefresh/>Muat ulang</button><a className={w.secondary} href={`/api/v2/zoho-forms/${slug}/export`}><IconDownload/>Download Excel</a>{admin&&<><button className={w.secondary} disabled={busy} onClick={()=>file.current?.click()}><IconFileText/>{busy?'Mengimpor…':'Impor entri lama (CSV Zoho)'}</button><input ref={file} type="file" accept=".csv,text/csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)importCsv(f);}}/></>}</div></div>
+  <div className={w.pageHead}>
+   <div>
+    <h1>{d?.title||'Entri form'}</h1>
+    <p>{d?`${d.total} total entri · ${todayCount} masuk hari ini (halaman ini) · Sinkron realtime dari Zoho tiap 10 detik.`:'…'}</p>
+   </div>
+   <div className={s.exportActions}>
+    {d?.zohoUrl&&<a className={w.primary} href={d.zohoUrl} target="_blank" rel="noopener noreferrer">Buka di Zoho</a>}
+    <button className={w.secondary} onClick={list.reload}><IconRefresh/>Muat ulang</button>
+    <a className={w.secondary} href={`/api/v2/zoho-forms/${slug}/export`}><IconDownload/>Download Excel</a>
+    {admin&&<><button className={w.secondary} disabled={busy} onClick={()=>file.current?.click()}><IconFileText/>{busy?'Mengimpor…':'Impor CSV Zoho'}</button><input ref={file} type="file" accept=".csv,text/csv" hidden onChange={e=>{const f=e.target.files?.[0];if(f)importCsv(f);}}/></>}
+   </div>
+  </div>
   {error&&<div role="alert" className={w.error}>{error}<button onClick={()=>setError('')}>Tutup</button></div>}
   {notice&&<div role="status" className={w.notice}>{notice}<button onClick={()=>setNotice('')}>Tutup</button></div>}
-  <section className={w.panel}>{list.loading&&!d?<p role="status" className={w.empty}>Memuat entri…</p>:list.error?<div role="alert" className={w.error}>{list.error}<button onClick={list.reload}>Coba lagi</button></div>:!entries.length?<p className={w.empty}>Belum ada entri. Entri muncul di sini setelah ada yang mengisi form di Zoho.</p>:<>
-   <div className={w.tableScroll} data-record-region><table><thead><tr><th>Aksi</th><th>Waktu</th>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{entries.map(e=><tr key={e.id} aria-selected={selected?.id===e.id}><td data-label="Aksi"><button className={w.textButton} onClick={()=>setSelected(e)}>Lihat</button></td><td data-label="Waktu" className={s.nowrap}>{when(e.receivedAt)}</td>{cols.map(c=>{const v=cell(e.payload[c]);return <td data-label={c} key={c} className={s.entryCell} title={v.length>60?v:undefined}>{v.length>60?v.slice(0,60)+'…':v}</td>;})}</tr>)}</tbody></table></div>
+  <section className={w.panel}>
+   <div style={{display:'flex',flexWrap:'wrap',gap:10,alignItems:'flex-end',marginBottom:14}}>
+    <label style={{display:'grid',gap:4,flex:'1 1 240px',fontSize:12,fontWeight:600}}>
+     Cari di semua kolom jawaban
+     <input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Cari nama, unit, nomor, atau isi jawaban…" style={{width:'100%'}}/>
+    </label>
+    <label style={{display:'grid',gap:4,fontSize:12,fontWeight:600}}>
+     Dari tanggal
+     <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/>
+    </label>
+    <label style={{display:'grid',gap:4,fontSize:12,fontWeight:600}}>
+     Sampai tanggal
+     <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)}/>
+    </label>
+    {(search||dateFrom||dateTo)&&<button type="button" className={w.secondary} onClick={()=>{setSearch('');setDateFrom('');setDateTo('');}}>Reset</button>}
+    <span style={{fontSize:12,color:'var(--muted)',marginLeft:'auto',display:'inline-flex',alignItems:'center',gap:4}}><IconSearch size={13}/> Menampilkan {filteredEntries.length} dari {entries.length} entri · {cols.length} kolom</span>
+   </div>
+   {list.loading&&!d?<p role="status" className={w.empty}>Memuat entri…</p>:list.error?<div role="alert" className={w.error}>{list.error}<button onClick={list.reload}>Coba lagi</button></div>:!filteredEntries.length?<p className={w.empty}>{entries.length?'Tidak ada entri yang cocok dengan pencarian/filter.':'Belum ada entri. Entri muncul di sini secara realtime setelah ada yang mengisi form di Zoho.'}</p>:<>
+   <div className={w.tableScroll} data-record-region style={{maxHeight:'62vh',overflow:'auto',position:'relative'}}>
+    <table style={{borderCollapse:'separate',borderSpacing:0,fontSize:12.5}}>
+     <thead style={{position:'sticky',top:0,zIndex:3}}>
+      <tr>
+       <th style={{position:'sticky',left:0,zIndex:4,background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:74}}>Aksi</th>
+       <th style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}}>Waktu Masuk</th>
+       {cols.map(c=><th key={c} style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:150,maxWidth:280}}>{c}</th>)}
+      </tr>
+     </thead>
+     <tbody>
+      {filteredEntries.map(e=><tr key={e.id} aria-selected={selected?.id===e.id} onClick={()=>setSelected(e)} style={{cursor:'pointer'}}>
+       <td data-label="Aksi" style={{position:'sticky',left:0,zIndex:1,background:selected?.id===e.id?'var(--brand-soft)':'#fff',borderRight:'1px solid var(--line)'}}><button type="button" className={w.textButton} onClick={ev=>{ev.stopPropagation();setSelected(e);}}>Detail</button></td>
+       <td data-label="Waktu" className={s.nowrap}>{when(e.receivedAt)}</td>
+       {cols.map(c=>{const v=cell(e.payload[c]);return <td data-label={c} key={c} className={s.entryCell} title={v.length>80?v:undefined} style={{maxWidth:280}}>{v?v.length>80?v.slice(0,80)+'…':v:'–'}</td>;})}
+      </tr>)}
+     </tbody>
+    </table>
+   </div>
    {pages>1&&<div className={w.pagination}><button className={w.secondary} disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button><span>Halaman {page} dari {pages}</span><button className={w.secondary} disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>}
   </>}</section>
-  {admin&&d&&<PurgePanel slug={slug} done={n=>{setNotice(n+' entri dihapus permanen.');setSelected(null);setPage(1);list.reload();}} onError={setError}/>}
   {selected&&<section className={`${w.panel} ${s.detail}`} aria-label="Detail entri" data-print-entry>
-   <div className={w.sectionHead}><div><h2>Detail entri</h2><p className={w.muted}>{when(selected.receivedAt)} · {selected.source==='import'?'Impor CSV Zoho':'Webhook Zoho'}</p></div><div className={s.actions}><button className={w.secondary} onClick={printEntry}>Cetak / Simpan PDF</button>{admin&&<button className={w.secondary} disabled={busy} onClick={()=>removeEntry(selected)}>Hapus entri</button>}<button className={w.textButton} onClick={()=>setSelected(null)}>Tutup</button></div></div>
-   <dl className={s.entry}>{Object.entries(selected.payload).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{cell(v)||'–'}</dd></div>)}</dl>
+   <div className={w.sectionHead}><div><h2>Detail Entri · {d?.title}</h2><p className={w.muted}>{when(selected.receivedAt)} · {selected.source==='import'?'Impor CSV Zoho':'Webhook Zoho Realtime'}</p></div><div className={s.actions}><button className={w.secondary} onClick={printEntry}>Cetak / Simpan PDF</button>{admin&&<button className={w.secondary} disabled={busy} onClick={()=>removeEntry(selected)}>Hapus entri</button>}<button className={w.textButton} onClick={()=>setSelected(null)}>Tutup</button></div></div>
+   <dl className={s.entry} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:12}}>{Object.entries(selected.payload).map(([k,v])=><div key={k} style={{padding:'10px 12px',border:'1px solid var(--line)',borderRadius:8,background:'#FAFDFE'}}><dt style={{fontSize:11.5,fontWeight:650,color:'var(--muted)',marginBottom:4}}>{k}</dt><dd style={{margin:0,fontSize:13,color:'var(--ink)',whiteSpace:'pre-wrap',wordBreak:'break-word'}}>{cell(v)||'–'}</dd></div>)}</dl>
   </section>}
+  {admin&&d&&<PurgePanel slug={slug} done={n=>{setNotice(n+' entri dihapus permanen.');setSelected(null);setPage(1);list.reload();}} onError={setError}/>}
  </>;
 }
 
