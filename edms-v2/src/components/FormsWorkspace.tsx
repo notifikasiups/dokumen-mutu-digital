@@ -129,9 +129,41 @@ function Entries({slug,admin,back}:{slug:string;admin:boolean;back:()=>void}){
    </div>
    {pages>1&&<div className={w.pagination}><button className={w.secondary} disabled={page<=1} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button><span>Halaman {page} dari {pages}</span><button className={w.secondary} disabled={page>=pages} onClick={()=>setPage(p=>p+1)}>Berikutnya</button></div>}
   </>}</section>
-  {selected&&<section className={`${w.panel} ${s.detail}`} aria-label="Detail entri" data-print-entry>
-   <div className={w.sectionHead}><div><h2>Detail Entri · {d?.title}</h2><p className={w.muted}>{when(selected.receivedAt)} · {selected.source==='import'?'Impor CSV Zoho':'Webhook Zoho Realtime'}</p></div><div className={s.actions}><button className={w.secondary} onClick={printEntry}>Cetak / Simpan PDF</button>{admin&&<button className={w.secondary} disabled={busy} onClick={()=>removeEntry(selected)}>Hapus entri</button>}<button className={w.textButton} onClick={()=>setSelected(null)}>Tutup</button></div></div>
-   <dl className={s.entry} style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(260px,1fr))',gap:12}}>{Object.entries(selected.payload).map(([k,v])=><div key={k} style={{padding:'10px 12px',border:'1px solid var(--line)',borderRadius:8,background:'#FAFDFE'}}><dt style={{fontSize:11.5,fontWeight:650,color:'var(--muted)',marginBottom:4}}>{k}</dt><dd style={{margin:0,fontSize:13,color:'var(--ink)',whiteSpace:'pre-wrap',wordBreak:'break-word'}}>{cell(v)||'–'}</dd></div>)}</dl>
+  {selected&&<section className={`${w.panel} ${s.detail}`} aria-label="Detail entri" data-print-entry style={{padding:24}}>
+   <div className={w.sectionHead} style={{marginBottom:16}}>
+    <div>
+     <span style={{fontSize:11,fontWeight:700,letterSpacing:'0.08em',textTransform:'uppercase',color:'var(--pln-deep)'}}>PT PLN (PERSERO) · UNIT PELAKSANA SERTIFIKASI</span>
+     <h2 style={{margin:'4px 0 2px',fontSize:17,color:'var(--pln-deep)'}}>{d?.title||'Formulir Mutu'}</h2>
+     <p className={w.muted} style={{margin:0}}>Waktu Pengisian: <strong>{when(selected.receivedAt)}</strong> · Sumber: {selected.source==='import'?'Impor CSV Zoho':'Webhook Zoho Realtime'}</p>
+    </div>
+    <div className={s.actions}>
+     <button className={w.primary} onClick={printEntry}>Cetak / Simpan PDF</button>
+     {admin&&<button className={w.secondary} disabled={busy} onClick={()=>removeEntry(selected)}>Hapus entri</button>}
+     <button className={w.textButton} onClick={()=>setSelected(null)}>Tutup</button>
+    </div>
+   </div>
+   <div style={{border:'1.5px solid var(--pln-deep)',borderRadius:8,overflow:'hidden',background:'#fff'}}>
+    <div style={{background:'var(--pln-deep)',color:'#fff',padding:'10px 14px',display:'flex',justifyContent:'space-between',alignItems:'center',fontSize:12.5,fontWeight:650}}>
+     <span>LEMBAR ISIAN FORMULIR</span>
+     <span>ID: {selected.id.slice(0,8).toUpperCase()}</span>
+    </div>
+    <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
+     <thead>
+      <tr style={{background:'#F3F8FB'}}>
+       <th style={{width:44,textAlign:'center',padding:'8px 10px',borderBottom:'1px solid var(--line)',borderRight:'1px solid var(--line)'}}>No</th>
+       <th style={{width:'38%',textAlign:'left',padding:'8px 12px',borderBottom:'1px solid var(--line)',borderRight:'1px solid var(--line)'}}>Uraian / Pertanyaan</th>
+       <th style={{textAlign:'left',padding:'8px 12px',borderBottom:'1px solid var(--line)'}}>Isian / Jawaban</th>
+      </tr>
+     </thead>
+     <tbody>
+      {Object.entries(selected.payload).map(([k,v],idx)=><tr key={k}>
+       <td style={{textAlign:'center',padding:'9px 10px',borderBottom:'1px solid var(--line)',borderRight:'1px solid var(--line)',color:'var(--muted)'}}>{idx+1}</td>
+       <td style={{padding:'9px 12px',borderBottom:'1px solid var(--line)',borderRight:'1px solid var(--line)',fontWeight:600,color:'var(--ink)',verticalAlign:'top'}}>{k}</td>
+       <td style={{padding:'9px 12px',borderBottom:'1px solid var(--line)',whiteSpace:'pre-wrap',wordBreak:'break-word',color:'var(--ink)'}}>{cell(v)||'–'}</td>
+      </tr>)}
+     </tbody>
+    </table>
+   </div>
   </section>}
   {admin&&d&&<PurgePanel slug={slug} done={n=>{setNotice(n+' entri dihapus permanen.');setSelected(null);setPage(1);list.reload();}} onError={setError}/>}
  </>;
@@ -162,6 +194,12 @@ function WebhookPanel({forms,changed}:{forms:ZohoForm[];changed:()=>void}){
   e.preventDefault();const el=e.currentTarget,data=new FormData(el);setBusy('new');setError('');
   try{const r=await fetch('/api/v2/zoho-forms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:data.get('title'),zohoUrl:data.get('zohoUrl')})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Gagal menambah form');el.reset();changed();setNotice('Form ditambahkan. Salin URL webhook-nya lalu pasang di Zoho.');}catch(err:any){setError(err.message);}finally{setBusy('');}
  }
+ async function editZohoUrl(f:ZohoForm){
+  const next=window.prompt('Masukkan Link Form Zoho untuk "'+f.title+'"\n(kosongkan untuk menghapus link):',f.zohoUrl||'https://forms.zohopublic.com/');
+  if(next===null)return;
+  setBusy(f.slug);setError('');setNotice('');
+  try{await send('zoho-forms/'+f.slug,'PATCH',{zohoUrl:next.trim()});changed();setNotice('Link Zoho untuk "'+f.title+'" berhasil diperbarui.');}catch(e:any){setError(e.message);}finally{setBusy('');}
+ }
  async function removeForm(f:ZohoForm){
   const typed=window.prompt('Hapus form "'+f.title+'" beserta '+f.entries+' entrinya secara permanen dari EDMS?\nMatikan juga webhook form ini di Zoho.\n\nKetik HAPUS untuk melanjutkan:');
   if(typed===null)return;
@@ -174,6 +212,6 @@ function WebhookPanel({forms,changed}:{forms:ZohoForm[];changed:()=>void}){
   {error&&<div role="alert" className={w.error}>{error}<button onClick={()=>setError('')}>Tutup</button></div>}
   {notice&&<div role="status" className={w.notice}>{notice}<button onClick={()=>setNotice('')}>Tutup</button></div>}
   <form className={s.addForm} onSubmit={add}><label>Judul form<input name="title" required maxLength={255} placeholder="Sama seperti judul di Zoho"/></label><label>Link form Zoho (opsional)<input name="zohoUrl" type="url" maxLength={500} placeholder="https://forms.zoho.com/plnups/form/..."/></label><button className={w.primary} disabled={busy==='new'}><IconPlus/>Tambah form</button></form>
-  <div className={w.tableScroll} data-record-region><table><thead><tr><th>Form</th><th>URL webhook</th><th>Aksi</th></tr></thead><tbody>{forms.map(f=><tr key={f.slug}><td data-label="Form">{f.title}</td><td data-label="URL webhook">{f.webhookKey?<code className={s.code}>{webhookUrl(f.slug,f.webhookKey)}</code>:'Belum ada kunci'}</td><td data-label="Aksi">{f.webhookKey&&<><button className={w.textButton} onClick={()=>copy(webhookUrl(f.slug,f.webhookKey!))}>Salin</button> · </>}<button className={w.textButton} disabled={busy===f.slug} onClick={()=>makeKey(f)}>{f.webhookKey?'Ganti kunci':'Buat kunci'}</button> · <button className={w.textButton} disabled={busy===f.slug} onClick={()=>removeForm(f)}>Hapus form</button></td></tr>)}</tbody></table></div>
+  <div className={w.tableScroll} data-record-region><table><thead><tr><th>Form</th><th>Link Zoho</th><th>URL webhook</th><th>Aksi</th></tr></thead><tbody>{forms.map(f=><tr key={f.slug}><td data-label="Form">{f.title}</td><td data-label="Link Zoho">{f.zohoUrl?<a href={f.zohoUrl} target="_blank" rel="noopener noreferrer" style={{fontSize:12,wordBreak:'break-all'}}>{f.zohoUrl}</a>:<span className={w.muted}>Belum diisi</span>}</td><td data-label="URL webhook">{f.webhookKey?<code className={s.code}>{webhookUrl(f.slug,f.webhookKey)}</code>:'Belum ada kunci'}</td><td data-label="Aksi"><button className={w.textButton} disabled={busy===f.slug} onClick={()=>editZohoUrl(f)}>Edit Link Zoho</button> · {f.webhookKey&&<><button className={w.textButton} onClick={()=>copy(webhookUrl(f.slug,f.webhookKey!))}>Salin</button> · </>}<button className={w.textButton} disabled={busy===f.slug} onClick={()=>makeKey(f)}>{f.webhookKey?'Ganti kunci':'Buat kunci'}</button> · <button className={w.textButton} disabled={busy===f.slug} onClick={()=>removeForm(f)}>Hapus form</button></td></tr>)}</tbody></table></div>
  </section>;
 }
