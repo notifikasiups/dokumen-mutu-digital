@@ -38,6 +38,7 @@ export function PolicyLembagaView({
   onOpen: (id: string) => void;
 }) {
   const [lembaga, setLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
+  const [uploadLembaga, setUploadLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
   const [search, setSearch] = useState('');
   const [docs, setDocs] = useState<PolicyDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +71,74 @@ export function PolicyLembagaView({
 
   useEffect(() => { void load(); }, [menu, lembaga]);
 
+  async function uploadPair(pdfFile: File, wordFile: File, targetLembaga: (typeof LEMBAGA_LIST)[number], customTitle?: string, customCode?: string) {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    const targetScope = `${menu}/Lembaga/${targetLembaga}`;
+    try {
+      const pdfMeta: any = {
+        title: customTitle || pdfFile.name.replace(/\.[^.]+$/, ''),
+        code: customCode || undefined,
+        department: userDepartment || 'Semua Bidang',
+        kind: 'Manual Mutu',
+        policySection: `${menu}/Lembaga`,
+        category: targetScope,
+        revision: '00',
+        summary: `Unggah baru pada ${targetScope}`
+      };
+      const first = await uploadSingle(pdfFile, pdfMeta);
+      const docId = first?.documentId || first?.document?.id;
+      if (docId) {
+        await uploadSingle(wordFile, {
+          documentId: docId,
+          mode: 'attach',
+          expectedVersion: Number(first?.version || first?.activeVersion || 1),
+          expectedLockVersion: Number(first?.lockVersion || 0),
+          revision: '00',
+          summary: `Format pendamping Word (${wordFile.name})`
+        });
+      }
+      setNotice(`Dokumen PDF + Word berhasil diunggah ke ${targetScope}.`);
+      setAdding(false);
+      if (targetLembaga !== lembaga) setLembaga(targetLembaga);
+      else await load();
+      setTimeout(() => void load(), 1500);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadSingle(file: File, metadata: any) {
+    const startRes = await fetch('/api/v2/uploads', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: file.name, size: file.size, metadata})
+    });
+    const session = await startRes.json();
+    if (!startRes.ok) throw new Error(session.error || 'Gagal memulai upload');
+
+    for (let n = 0; n < session.parts; n++) {
+      const partRes = await fetch(`/api/v2/uploads/${session.id}/part?number=${n}`, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/octet-stream'},
+        body: file.slice(n * session.chunkSize, Math.min(file.size, (n + 1) * session.chunkSize))
+      });
+      if (!partRes.ok) throw new Error('Gagal mengirim potongan file');
+    }
+
+    const compRes = await fetch(`/api/v2/uploads/${session.id}/complete`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: '{}'
+    });
+    const comp = await compRes.json();
+    if (!compRes.ok) throw new Error(comp.error || 'Gagal menyelesaikan upload');
+    return comp;
+  }
+
   async function uploadFile(file: File, targetDoc: PolicyDoc | null, customTitle?: string, customCode?: string) {
     setBusy(true);
     setError('');
@@ -88,39 +157,14 @@ export function PolicyLembagaView({
         : {
             title: customTitle || file.name.replace(/\.[^.]+$/, ''),
             code: customCode || undefined,
-            department: userDepartment || 'BMK',
+            department: userDepartment || 'Semua Bidang',
             kind: 'Manual Mutu',
             policySection: `${menu}/Lembaga`,
             category: scopePath,
             revision: '00',
             summary: `Unggah baru pada ${scopePath}`
           };
-
-      const startRes = await fetch('/api/v2/uploads', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: file.name, size: file.size, metadata})
-      });
-      const session = await startRes.json();
-      if (!startRes.ok) throw new Error(session.error || 'Gagal memulai upload');
-
-      for (let n = 0; n < session.parts; n++) {
-        const partRes = await fetch(`/api/v2/uploads/${session.id}/part?number=${n}`, {
-          method: 'PUT',
-          headers: {'Content-Type': 'application/octet-stream'},
-          body: file.slice(n * session.chunkSize, Math.min(file.size, (n + 1) * session.chunkSize))
-        });
-        if (!partRes.ok) throw new Error('Gagal mengirim potongan file');
-      }
-
-      const compRes = await fetch(`/api/v2/uploads/${session.id}/complete`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: '{}'
-      });
-      const comp = await compRes.json();
-      if (!compRes.ok) throw new Error(comp.error || 'Gagal menyelesaikan upload');
-
+      await uploadSingle(file, metadata);
       setNotice(targetDoc ? `Dokumen "${targetDoc.title}" diperbarui dengan file terbaru.` : `Dokumen baru berhasil diunggah ke ${scopePath}.`);
       setAdding(false);
       await load();
@@ -216,8 +260,8 @@ export function PolicyLembagaView({
               <button type="submit" className={w.secondary}><IconSearch size={14} /></button>
             </form>
             {canUpload && (
-              <button type="button" className={w.primary} onClick={() => setAdding(v => !v)} disabled={busy}>
-                <IconPlus size={15} />Tambah di {lembaga}
+              <button type="button" className={w.primary} onClick={() => { setUploadLembaga(lembaga); setAdding(v => !v); }} disabled={busy}>
+                <IconPlus size={15} />Tambah
               </button>
             )}
           </div>
@@ -230,17 +274,29 @@ export function PolicyLembagaView({
             onSubmit={e => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
-              const file = fd.get('file') as File | null;
-              if (!file || !file.size) { setError('Pilih file PDF atau Word terlebih dahulu.'); return; }
-              void uploadFile(file, null, String(fd.get('title') || '').trim(), String(fd.get('code') || '').trim());
+              const pdfFile = fd.get('pdfFile') as File | null;
+              const wordFile = fd.get('wordFile') as File | null;
+              if (!pdfFile || !pdfFile.size || !wordFile || !wordFile.size) {
+                setError('Wajib memilih kedua file: 1 file PDF dan 1 file Word (.docx).');
+                return;
+              }
+              void uploadPair(pdfFile, wordFile, uploadLembaga, String(fd.get('title') || '').trim(), String(fd.get('code') || '').trim());
             }}
           >
-            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Tambah Dokumen Baru — {lembaga}</h3>
+            <h3 style={{fontSize: 14, color: 'var(--pln-deep)'}}>Tambah Dokumen Baru — {uploadLembaga}</h3>
             <div className={w.formGrid}>
               <label>Judul Dokumen<input name="title" maxLength={500} placeholder="Opsional (otomatis dari nama file)" /></label>
-              <label>Nomor Surat<input name="code" maxLength={160} placeholder="Contoh: 001/KAN/2026" /></label>
+              <label>Nomor Surat<input name="code" maxLength={160} placeholder={`Contoh: 001/${uploadLembaga}/2026`} /></label>
             </div>
-            <label>Pilih File (PDF / Word .docx)<input type="file" name="file" accept=".pdf,.docx" required /></label>
+            <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12}}>
+              <label>Lembaga Tujuan
+                <select value={uploadLembaga} onChange={e => setUploadLembaga(e.target.value as any)}>
+                  {LEMBAGA_LIST.map(l => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </label>
+              <label>File PDF (Wajib)<input type="file" name="pdfFile" accept=".pdf,application/pdf" required /></label>
+              <label>File Word .docx (Wajib)<input type="file" name="wordFile" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required /></label>
+            </div>
             <div className={w.actions}>
               <button type="submit" className={w.primary} disabled={busy}>{busy ? 'Mengunggah…' : 'Upload Sekarang'}</button>
               <button type="button" className={w.secondary} onClick={() => setAdding(false)}>Batal</button>

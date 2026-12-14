@@ -107,7 +107,7 @@ const entryRow=e=>({id:e.id,receivedAt:e.received_at,source:e.source,payload:JSO
 
 // Kode form dari nama link Zoho (atau judul): huruf kecil, angka dan tanda hubung.
 export const slugify=v=>String(v).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,70)||'form';
-export function zohoLink(v){if(v==null||v==='')return null;if(typeof v!=='string'||v.length>500||!/^https:\/\/forms\.zoho\.(com|eu|in|jp|sa|ca|com\.au|com\.cn)\/[\w\-\/.]+$/i.test(v.trim()))fail('Link Zoho harus diawali https://forms.zoho.com/');return v.trim();}
+export function zohoLink(v){if(v==null||v==='')return null;if(typeof v!=='string'||v.length>500||!/^https:\/\/(forms\.zoho(public)?\.(com|eu|in|jp|sa|ca|com\.au|com\.cn)|zfrmz\.(com|eu|in))\/[^\s]+$/i.test(v.trim()))fail('Link Zoho harus diawali https://forms.zoho.com/ atau https://forms.zohopublic.com/ atau https://zfrmz.com/');return v.trim();}
 
 export async function zohoForms(req,segments,user,{body,response}){
  const [area,slug,operation,entryId]=segments,method=req.method,url=new URL(req.url);
@@ -132,6 +132,14 @@ export async function zohoForms(req,segments,user,{body,response}){
  // Penghapusan permanen (Super user): satu entri, per periode, atau form beserta seluruh entrinya.
  const readBody=async()=>{try{return JSON.parse((await body(req,8192)).toString()||'{}');}catch(e){if(e.status)throw e;fail('JSON tidak valid');}};
  const requireAdmin=()=>{if(!admin)fail('Hanya Super user yang dapat menghapus',403);};
+ if(!operation&&method==='PATCH'){
+  requireAdmin();const data=await readBody();
+  const zohoUrl=data?.zohoUrl===undefined?f.zoho_url:zohoLink(data.zohoUrl);
+  const title=data?.title===undefined?f.title:text(data.title,255);
+  await query('UPDATE v2_zoho_forms SET title=?,zoho_url=? WHERE slug=?',[title,zohoUrl,f.slug]);
+  await audit(null,user,req,'ZOHO_FORM_UPDATE',null,{form:f.slug,title,zohoUrl});
+  return response({ok:true,slug:f.slug,title,zohoUrl});
+ }
  if(!operation&&method==='DELETE'){
   requireAdmin();const data=await readBody();if(data?.confirm!=='HAPUS')fail('Ketik HAPUS untuk konfirmasi');
   const deleted=await withTransaction(async c=>{const r=await rows(c,'DELETE FROM v2_zoho_entries WHERE form_slug=?',[f.slug]);await rows(c,'DELETE FROM v2_zoho_forms WHERE slug=?',[f.slug]);await audit(c,user,req,'ZOHO_FORM_DELETE',null,{form:f.slug,title:f.title,entries:r.affectedRows});return r.affectedRows;});

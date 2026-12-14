@@ -78,7 +78,7 @@ export async function extractDocumentDate(file,extension){
  }catch{return {date:null,status:'missing'};}
 }
 export async function listDocumentMap(){
- const records=await query("SELECT d.id,d.code,d.title,d.kind,d.department,d.category,d.map_parent_id parentId,d.document_date documentDate,d.date_status dateStatus,d.active_version activeVersion,d.lock_version lockVersion,n.relative_path folderPath,(SELECT f.name FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version AND f.origin='original' ORDER BY f.created_at LIMIT 1) fileName FROM v2_documents d LEFT JOIN v2_document_folders df ON df.document_id=d.id LEFT JOIN v2_folder_nodes n ON n.id=df.folder_id WHERE d.status='Aktif' ORDER BY d.title,d.id");
+ const records=await query("SELECT d.id,d.code,d.title,d.kind,d.department,d.category,d.map_parent_id parentId,d.document_date documentDate,d.date_status dateStatus,d.active_version activeVersion,d.lock_version lockVersion,n.relative_path folderPath,(SELECT f.name FROM v2_files f JOIN v2_versions v ON v.id=f.version_id WHERE v.document_id=d.id AND v.number=d.active_version AND f.origin='original' ORDER BY f.created_at LIMIT 1) fileName FROM v2_documents d LEFT JOIN v2_document_folders df ON df.document_id=d.id LEFT JOIN v2_folder_nodes n ON n.id=df.folder_id WHERE d.status='Aktif' AND COALESCE(d.category,'') NOT LIKE 'Ketetapan%' AND COALESCE(d.category,'') NOT LIKE 'Peraturan%' ORDER BY d.title,d.id");
  return {documents:inferMapParents(records).map(d=>({...d,level:documentLevel(d)}))};
 }
 export async function updateDocumentMap(id,data,user,req){

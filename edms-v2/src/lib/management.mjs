@@ -48,6 +48,11 @@ export async function mutateDocument(target,action,data,user,req){return withTra
   let update='UPDATE v2_documents SET code=?,title=?,department=?,kind=?,category=?';
   if(data.documentDate!==undefined){update+=',document_date=?,date_status=?,date_source_file_id=NULL';values.push(documentDate,dateStatus);}
   await rows(c,update+' WHERE id=?',[...values,doc.id]);
+  if(data.revision!==undefined&&String(data.revision).trim()!==''){
+   const revision=text(String(data.revision).trim(),40);
+   await rows(c,'UPDATE v2_versions SET revision=? WHERE document_id=? AND number=?',[revision,doc.id,doc.activeVersion]);
+   patch.revision=revision;
+  }
  }else if(['trash','archive','unarchive','untrash'].includes(action)){
   if(action==='untrash'&&doc.status!=='Sampah'||action!=='untrash'&&doc.status==='Sampah')fail('Status dokumen berubah',409);
   const status={trash:'Sampah',archive:'Diarsipkan',unarchive:'Aktif',untrash:raw.previous_status||'Aktif'}[action];
