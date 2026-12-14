@@ -46,7 +46,7 @@ export async function handle(req,segments){try{
    const year=url.searchParams.get('year')?.trim()||'';
    const search=url.searchParams.get('search')?.trim()||'';
    const sort=url.searchParams.get('sort')||'date';
-   const clauses=["d.status<>'Sampah'"];
+   const clauses=["d.status<>'Sampah'","COALESCE(d.category,'') NOT LIKE 'Ketetapan%'","COALESCE(d.category,'') NOT LIKE 'Peraturan%'"];
    const args=[];
    if(dept){clauses.push('d.department=?');args.push(dept);}
    if(year&&/^\d{4}$/.test(year)){clauses.push('YEAR(v.created_at)=?');args.push(Number(year));}
@@ -67,7 +67,7 @@ export async function handle(req,segments){try{
     const today=new Date().toISOString().slice(0,10);
     return new Response(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':`attachment; filename="Riwayat-Perubahan-Dokumen-Mutu-${today}.csv"`,'Cache-Control':'private, no-store'}});
    }
-   const depts=await query("SELECT DISTINCT department FROM v2_documents WHERE status<>'Sampah' AND department<>'' ORDER BY department");
+   const depts=await query("SELECT DISTINCT department FROM v2_documents WHERE status<>'Sampah' AND COALESCE(category,'') NOT LIKE 'Ketetapan%' AND COALESCE(category,'') NOT LIKE 'Peraturan%' AND department<>'' ORDER BY department");
    const years=await query("SELECT DISTINCT YEAR(created_at) y FROM v2_versions ORDER BY y DESC");
    return response({items,departments:depts.map(x=>x.department),years:years.map(x=>Number(x.y)).filter(Boolean)});
   }
