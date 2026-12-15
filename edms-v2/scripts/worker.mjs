@@ -19,7 +19,8 @@ async function userById(uid){const [u]=await query('SELECT u.id,u.full_name full
 async function addItem(job,file,metadata,user,location){
  const policy=policyUploadLocation(metadata.policySection);
  if(policy){
-  location={...location,category:policy.category,relativePath:[policy.relativePath,location?.category,location?.relativePath].filter(Boolean).join('/')};
+  const subSuffix=typeof metadata.category==='string'&&metadata.category.startsWith(metadata.policySection+'/')?metadata.category.slice(metadata.policySection.length+1):'';
+  location={...location,category:policy.category,relativePath:[policy.relativePath,subSuffix,location?.category,location?.relativePath].filter(Boolean).join('/')};
  }
  const entryKey=hash(String(file.index??'single'));
  let [existing]=await query('SELECT * FROM v2_import_items WHERE job_id=? AND entry_key=? LIMIT 1',[job.id,entryKey]);
