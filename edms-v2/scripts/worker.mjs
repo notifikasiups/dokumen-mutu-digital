@@ -20,7 +20,9 @@ async function addItem(job,file,metadata,user,location){
  const policy=policyUploadLocation(metadata.policySection);
  if(policy){
   const subSuffix=typeof metadata.category==='string'&&metadata.category.startsWith(metadata.policySection+'/')?metadata.category.slice(metadata.policySection.length+1):'';
-  location={...location,category:policy.category,relativePath:[policy.relativePath,subSuffix,location?.category,location?.relativePath].filter(Boolean).join('/')};
+  location=subSuffix
+   ?{...location,category:policy.category,relativePath:[policy.relativePath,subSuffix,location?.relativePath].filter(Boolean).join('/')}
+   :{...location,category:policy.category,relativePath:[policy.relativePath,location?.category,location?.relativePath].filter(Boolean).join('/')};
  }
  const entryKey=hash(String(file.index??'single'));
  let [existing]=await query('SELECT * FROM v2_import_items WHERE job_id=? AND entry_key=? LIMIT 1',[job.id,entryKey]);
@@ -49,7 +51,8 @@ async function addItem(job,file,metadata,user,location){
     if(!payload.metadata.documentId&&(!payload.metadata.kind||!payload.metadata.department)){
      await query("UPDATE v2_import_items SET state='needs_review',stage='classification',error=?,payload_json=? WHERE id=?",['Jenis dokumen dan bidang perlu dipilih karena kode nama file tidak dikenali.',JSON.stringify(payload),itemId]);return;
     }
-    payload.metadata.category=location?.category||'';
+    const keepPolicyCategory=Boolean(payload.metadata.policySection&&typeof payload.metadata.category==='string'&&payload.metadata.category.startsWith(payload.metadata.policySection+'/'));
+    if(!keepPolicyCategory)payload.metadata.category=location?.category||'';
     result=await publish(payload.file,name,payload.metadata,user,request,{itemId,location});
    }
  }
