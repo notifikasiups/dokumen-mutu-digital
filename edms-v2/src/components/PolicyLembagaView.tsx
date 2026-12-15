@@ -71,6 +71,22 @@ export function PolicyLembagaView({
 
   useEffect(() => { void load(); }, [menu, lembaga]);
 
+  async function waitJob(jobId: string): Promise<string | null> {
+    for (let i = 0; i < 60; i++) {
+      await new Promise(res => setTimeout(res, 500));
+      const r = await fetch(`/api/v2/jobs/${jobId}`);
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j.state === 'failed') throw new Error(j.error || j.items?.[0]?.error || 'Proses upload gagal di server');
+      if (j.state === 'done' || j.state === 'partial') {
+        const docId = j.items?.find((it: any) => it.documentId)?.documentId || null;
+        if (!docId && j.items?.[0]?.error) throw new Error(j.items[0].error);
+        return docId;
+      }
+    }
+    return null;
+  }
+
   async function uploadPair(pdfFile: File, wordFile: File, targetLembaga: (typeof LEMBAGA_LIST)[number], customTitle?: string, customCode?: string) {
     setBusy(true);
     setError('');
@@ -88,22 +104,22 @@ export function PolicyLembagaView({
         summary: `Unggah baru pada ${targetScope}`
       };
       const first = await uploadSingle(pdfFile, pdfMeta);
-      const docId = first?.documentId || first?.document?.id;
+      const docId = first?.jobId ? await waitJob(first.jobId) : (first?.documentId || first?.document?.id);
       if (docId) {
-        await uploadSingle(wordFile, {
+        const second = await uploadSingle(wordFile, {
           documentId: docId,
           mode: 'attach',
-          expectedVersion: Number(first?.version || first?.activeVersion || 1),
-          expectedLockVersion: Number(first?.lockVersion || 0),
+          expectedVersion: 1,
+          expectedLockVersion: 0,
           revision: '00',
           summary: `Format pendamping Word (${wordFile.name})`
         });
+        if (second?.jobId) await waitJob(second.jobId);
       }
       setNotice(`Dokumen PDF + Word berhasil diunggah ke ${targetScope}.`);
       setAdding(false);
       if (targetLembaga !== lembaga) setLembaga(targetLembaga);
       else await load();
-      setTimeout(() => void load(), 1500);
     } catch (e: any) {
       setError(e.message);
     } finally {

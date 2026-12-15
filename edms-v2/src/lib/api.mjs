@@ -252,10 +252,11 @@ export async function handle(req,segments){try{
      if(!editable(user,{department:metadata.department}))fail('Kode dokumen berada di luar bidang akun Anda',403);
     }else if(!zip){metadata.kind=identified?.kind||text(metadata.kind,80);metadata.department=text(metadata.department||user.bidang||'Umum',80);}
     else{metadata.kind=metadata.kind?text(metadata.kind,80):null;metadata.department=metadata.department?text(metadata.department,80):(editsAllDepartments(user)?null:user.bidang);}
-    metadata.category=!metadata.policySection&&metadata.category?text(metadata.category,500):'';
+    const isPolicySub=Boolean(metadata.policySection&&typeof metadata.category==='string'&&metadata.category.startsWith(metadata.policySection+'/'));
+    metadata.category=isPolicySub?text(metadata.category,500):(!metadata.policySection&&metadata.category?text(metadata.category,500):'');
     if(metadata.kind)await requireMaster('kind',metadata.kind);
     if(metadata.department){if(!editable(user,{department:metadata.department}))fail('Bidang berada di luar lingkup akun Anda',403);await requireMaster('department',metadata.department);}
-    if(metadata.category)await requireMaster('category',metadata.category);
+    if(metadata.category&&!isPolicySub)await requireMaster('category',metadata.category);
    }
    if(metadata.testTag&&!/^DUMMY-[A-Za-z0-9_-]{1,70}$/.test(metadata.testTag))fail('Penanda dummy tidak valid');delete metadata.originalPath;metadata._request={ip:req.headers.get('x-forwarded-for')||'',device:req.headers.get('user-agent')||''};
    await ensure();const stat=await fs.statfs(safePath('staging'));if(Number(stat.bavail)*Number(stat.bsize)<size+100*1024*1024)fail('Storage tidak cukup',507);const uploadId=id();await fs.mkdir(safePath('staging/'+uploadId));const parts=Math.ceil(size/MAX_CHUNK);
