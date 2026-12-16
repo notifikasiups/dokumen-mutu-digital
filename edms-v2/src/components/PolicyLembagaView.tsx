@@ -193,6 +193,32 @@ export function PolicyLembagaView({
     }
   }
 
+  async function deleteDoc(doc: PolicyDoc) {
+    if (!window.confirm(`Hapus dokumen "${doc.title}" dari ${menu} / Lembaga?`)) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const r = await fetch('/api/v2/document-actions', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          action: 'trash',
+          reason: `Hapus dokumen pada ${scopePath}`,
+          documents: [{id: doc.id, lockVersion: doc.lockVersion, expectedVersion: doc.activeVersion}]
+        })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.results?.[0]?.ok) throw new Error(d.results?.[0]?.error || d.error || 'Gagal menghapus dokumen');
+      setNotice(`Dokumen "${doc.title}" berhasil dihapus.`);
+      await load();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveEdit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editing) return;
@@ -394,6 +420,17 @@ export function PolicyLembagaView({
                                   onClick={() => setEditing(doc)}
                                 >
                                   <IconEditor size={14} />Edit
+                                </button>
+                              )}
+                              {doc.canEdit && (
+                                <button
+                                  type="button"
+                                  className={w.danger}
+                                  style={{minHeight: 30, padding: '4px 10px', fontSize: 12}}
+                                  disabled={busy}
+                                  onClick={() => void deleteDoc(doc)}
+                                >
+                                  Hapus
                                 </button>
                               )}
                             </div>

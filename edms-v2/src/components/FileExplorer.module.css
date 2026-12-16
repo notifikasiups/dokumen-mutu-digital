@@ -422,7 +422,7 @@
 /* Enterprise Data Grid for Document Register */
 .recordsHeader {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 136px 186px 180px;
+  grid-template-columns: minmax(0, 1fr) 136px 96px 186px 220px;
   gap: 14px;
   align-items: center;
   padding: 11px 18px;
@@ -455,7 +455,7 @@
 
 .record {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 136px 186px 180px;
+  grid-template-columns: minmax(0, 1fr) 136px 96px 186px 220px;
   align-items: center;
   gap: 10px 14px;
   padding: 13px 18px;

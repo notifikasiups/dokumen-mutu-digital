@@ -156,6 +156,16 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
   }catch(e:any){setError(e.message);}finally{setBusy(false);}
  }
  async function resetReview(doc:DocumentRow){if(!window.confirm('Buka ulang review untuk “'+doc.title+'”? Tombol “Tandai direview” akan tersedia kembali dan perubahan ini tercatat di histori aktivitas.'))return;setReviewing(doc.id);setError('');setNotice('');try{await request('documents/'+doc.id+'/review-reset',json('POST',{expectedVersion:doc.activeVersion,lockVersion:doc.lockVersion}));setManagedDocument(null);setNotice('Review dibuka ulang. Dokumen kembali menampilkan status perlu direview.');if(results!==null){const refreshed=await request(searchPath(search.trim()));setResults(refreshed.searchResults||[]);}else await load();}catch(e:any){setError(e.message);}finally{setReviewing(null);}}
+ async function deletePolicyDoc(doc:DocumentRow){
+  if(!window.confirm(`Hapus dokumen "${doc.title}"?`))return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const result=await request('document-actions',json('POST',{action:'trash',reason:'Hapus dokumen pada Ketetapan/Peraturan',documents:[{id:doc.id,lockVersion:doc.lockVersion,expectedVersion:doc.activeVersion}]}));
+   if(!result.results?.[0]?.ok)throw new Error(result.results?.[0]?.error||'Gagal menghapus dokumen');
+   setNotice(`Dokumen "${doc.title}" berhasil dihapus.`);
+   await load();
+  }catch(e:any){setError(e.message);}finally{setBusy(false);}
+ }
  async function changeDocumentStatus(action:'archive'|'trash'){if(!managedDocument)return;const reason=window.prompt(action==='trash'?'Alasan memindahkan dokumen ke Sampah:':'Alasan mengarsipkan dokumen:');if(!reason?.trim())return;setBusy(true);setError('');try{const result=await request('document-actions',json('POST',{action,reason,documents:[{id:managedDocument.id,lockVersion:managedDocument.lockVersion,expectedVersion:managedDocument.activeVersion}]}));if(!result.results?.[0]?.ok)throw new Error(result.results?.[0]?.error||'Perubahan gagal');setManagedDocument(null);setNotice('Status dokumen diperbarui.');await load();}catch(e:any){setError(e.message);}finally{setBusy(false);}}
  const isGeneratedCode=(code:string)=>/^DOC-[a-f0-9]{8}$/i.test(code);
  const allAttachmentLabels=[
@@ -191,7 +201,7 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
  }
  const renderDocumentList=(items:DocumentRow[],searchMode=false,labels?:Map<string,{number:string;title:string}>)=>items.length>0&&(
   <>
-   {!policy&&<div className={s.recordsHeader} aria-hidden="true"><span>Dokumen &amp; Nomor Mutu</span><span>Revisi</span><span>Tgl Pengesahan</span><span>Status Review</span><span style={{textAlign:'center'}}>Tindakan</span></div>}
+   {!policy&&<div className={s.recordsHeader} aria-hidden="true"><span>Dokumen &amp; Nomor Mutu</span><span>Tgl Pengesahan</span><span>Revisi</span><span>Status Review</span><span style={{textAlign:'center'}}>Tindakan</span></div>}
    <ul className={`${s.records} ${policy?s.policyRecords:''}`} aria-label="Daftar dokumen">
     {items.map((doc,index)=>{
      const attachment=labels?.get(doc.id);
@@ -206,12 +216,12 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
      const formatBadges=formatList.map(ext=>ext==='docx'?'Word (.docx)':ext.toUpperCase()).join(', ')||'Belum tercatat';
      const meta=hideCodePill?null:<div className={s.recordMeta}><span>{resolvedAttachment?'Lampiran '+resolvedAttachment.number:qualityNumber}</span><span className={w.srOnly}>Revisi · {doc.revision??'Belum tercatat'}</span><span className={w.srOnly}>Tanggal pengesahan · {doc.documentDate?displayDate(doc.documentDate):'Belum tercatat'}</span></div>;
      return <li key={doc.id} className={s.record}>
-     {policy?<details className={s.policyDocument}><summary><div className={s.policySummaryMain}><div className={s.policyTitleRow}><span className={s.ordinal}>{index+1}.</span><span className={s.policyTitle}>{title}</span></div><div className={s.policySubMeta}><span className={s.policyCodeChip}>{qualityNumber}</span><span className={s.revisionBadge}>Rev {doc.revision??'00'}</span><span className={s.policyDateText}>Disahkan {formattedApproval}</span>{formatList.map(ext=><span key={ext} className={w.docFormatPill} data-ext={ext}>{ext}</span>)}</div></div><span className={s.policyChevronBox} aria-hidden="true"><svg className={s.policyChevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+     {policy?<details className={s.policyDocument}><summary><div className={s.policySummaryMain}><div className={s.policyTitleRow}><span className={s.ordinal}>{index+1}.</span><span className={s.policyTitle}>{title}</span></div><div className={s.policySubMeta}><span className={s.policyCodeChip}>{qualityNumber}</span><span className={s.policyDateText}>Disahkan {formattedApproval}</span><span className={s.revisionBadge}>{doc.revision??'00'}</span>{formatList.map(ext=><span key={ext} className={w.docFormatPill} data-ext={ext}>{ext}</span>)}</div></div><span className={s.policyChevronBox} aria-hidden="true"><svg className={s.policyChevron} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></summary>
       <div className={s.policyInfoBox}>
        <div className={s.policyMetaGrid}>
         <div><span>Nomor Dokumen</span><strong>{qualityNumber}</strong></div>
-        <div><span>Versi &amp; Revisi</span><strong>Versi {doc.activeVersion} · Rev {doc.revision??'00'}</strong></div>
         <div><span>Tanggal Pengesahan</span><strong>{formattedApproval}</strong></div>
+        <div><span>Versi &amp; Revisi</span><strong>Versi {doc.activeVersion} · {doc.revision??'00'}</strong></div>
         <div><span>Format Tersedia</span><strong>{formatBadges}</strong></div>
        </div>
        <div className={s.policyFormatRow}><button type="button" className={w.primary} onClick={()=>open(doc.id)}>Buka &amp; Unduh Dokumen</button></div>
@@ -222,14 +232,15 @@ export function FileExplorer({user,open,initialCategory,initialFolderId,onAll,on
         {meta}{searchMode&&<small>{doc.folderPath||doc.category||'Tingkat utama'}</small>}
        </div>
       </div>
-      <div>{doc.canEdit?<button type="button" className={s.revisionBadge} style={{cursor:'pointer',border:'1px solid var(--brand-border)'}} title="Klik untuk edit revisi" onClick={()=>openDocModal(doc,true)}>Rev {doc.revision??'00'}</button>:<span className={s.revisionBadge}>Rev {doc.revision??'00'}</span>}</div>
       <div className={s.approvalDateCol}>{formattedApproval}</div>
+      <div>{doc.canEdit?<button type="button" className={s.revisionBadge} style={{cursor:'pointer',border:'1px solid var(--brand-border)'}} title="Klik untuk edit revisi" onClick={()=>openDocModal(doc,true)}>{doc.revision??'00'}</button>:<span className={s.revisionBadge}>{doc.revision??'00'}</span>}</div>
      </>}
       <ReviewStatus document={doc}/>
       <div className={s.recordActions} style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,flexWrap:'nowrap'}}>
       {doc.reviewDue&&doc.canReview&&<button type="button" className={s.markReview} disabled={reviewing===doc.id}
        aria-label={'Tandai direview: '+doc.title} onClick={()=>markReviewed(doc)}><IconCheck size={15}/>{reviewing===doc.id?'Menyimpan…':'Tandai direview'}</button>}
       <button type="button" className={w.secondary} aria-label={'Opsi dokumen '+doc.title} onClick={()=>openDocModal(doc,false)}>{policy?'Kelola':'Detail'}</button>
+      {policy&&doc.canEdit&&<button type="button" className={w.danger} disabled={busy} onClick={()=>void deletePolicyDoc(doc)}>Hapus</button>}
      </div>
     </li>;})}
    </ul>
