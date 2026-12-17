@@ -40,6 +40,7 @@ export function PolicyLembagaView({
   const [lembaga, setLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
   const [uploadLembaga, setUploadLembaga] = useState<(typeof LEMBAGA_LIST)[number]>('KAN');
   const [search, setSearch] = useState('');
+  const [sortMode, setSortMode] = useState<'custom' | 'title' | 'newest'>('custom');
   const [docs, setDocs] = useState<PolicyDoc[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -193,6 +194,38 @@ export function PolicyLembagaView({
     }
   }
 
+  async function moveOrder(index: number, delta: -1 | 1) {
+    const nextIdx = index + delta;
+    if (nextIdx < 0 || nextIdx >= displayedDocs.length) return;
+    const reordered = [...displayedDocs];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(nextIdx, 0, moved);
+    setDocs(reordered);
+    setSortMode('custom');
+    setBusy(true);
+    setError('');
+    try {
+      const r = await fetch('/api/v2/documents/reorder', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({orderedIds: reordered.map(d => d.id)})
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Gagal menyimpan urutan');
+    } catch (err: any) {
+      setError(err.message);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const displayedDocs = sortMode === 'title'
+    ? [...docs].sort((a, b) => a.title.localeCompare(b.title, 'id', {numeric: true, sensitivity: 'base'}))
+    : sortMode === 'newest'
+      ? [...docs].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+      : docs;
+
   async function deleteDoc(doc: PolicyDoc) {
     if (!window.confirm(`Hapus dokumen "${doc.title}" dari ${menu} / Lembaga?`)) return;
     setBusy(true);
@@ -291,6 +324,14 @@ export function PolicyLembagaView({
           </div>
 
           <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+            <label style={{display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600, color: 'var(--muted)'}}>
+              Urutkan:
+              <select value={sortMode} onChange={e => setSortMode(e.target.value as any)} style={{minWidth: 130}}>
+                <option value="custom">Urutan Kustom</option>
+                <option value="title">Judul A–Z</option>
+                <option value="newest">Terbaru</option>
+              </select>
+            </label>
             <form onSubmit={e => { e.preventDefault(); void load(); }} style={{display: 'inline-flex', gap: 6}}>
               <input
                 type="search"
@@ -383,11 +424,21 @@ export function PolicyLembagaView({
                     </tr>
                   </thead>
                   <tbody>
-                    {docs.map((doc, idx) => {
+                    {displayedDocs.map((doc, idx) => {
                       const hasWord = (doc.formats || '').toLowerCase().includes('docx');
                       return (
                         <tr key={doc.id}>
-                          <td style={{textAlign: 'center'}}>{idx + 1}</td>
+                          <td style={{textAlign: 'center', whiteSpace: 'nowrap'}}>
+                            <div style={{display: 'inline-flex', alignItems: 'center', gap: 4}}>
+                              {doc.canEdit && !search.trim() && (
+                                <span style={{display: 'inline-flex', flexDirection: 'column', gap: 1}}>
+                                  <button type="button" title="Geser ke atas" aria-label={`Geser ${doc.title} ke atas`} disabled={busy || idx === 0} onClick={() => void moveOrder(idx, -1)} style={{border: '1px solid var(--line)', background: '#fff', borderRadius: 3, padding: '0 4px', fontSize: 9, lineHeight: '13px', cursor: idx === 0 ? 'default' : 'pointer', opacity: idx === 0 ? 0.35 : 1}}>▲</button>
+                                  <button type="button" title="Geser ke bawah" aria-label={`Geser ${doc.title} ke bawah`} disabled={busy || idx === displayedDocs.length - 1} onClick={() => void moveOrder(idx, 1)} style={{border: '1px solid var(--line)', background: '#fff', borderRadius: 3, padding: '0 4px', fontSize: 9, lineHeight: '13px', cursor: idx === displayedDocs.length - 1 ? 'default' : 'pointer', opacity: idx === displayedDocs.length - 1 ? 0.35 : 1}}>▼</button>
+                                </span>
+                              )}
+                              <span>{idx + 1}</span>
+                            </div>
+                          </td>
                           <td>
                             <button type="button" className={w.docTitle} onClick={() => onOpen(doc.id)}>{doc.title}</button>
                             <span className={w.subline}>Terakhir upload: {fmtDate(doc.updatedAt)}</span>

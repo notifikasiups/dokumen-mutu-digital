@@ -9,7 +9,7 @@ import {Readable} from 'node:stream';
 import {query,withTransaction,rows} from './db.mjs';
 import {id,hash,safePath,ensure,fail,text,validName,extension,editable,mime} from './core.mjs';
 import {actor,origin,rate,audit,requireEditor,cookie,token,verify} from './security.mjs';
-import {document,detail,listDocuments,uploadedFile,assemble} from './documents.mjs';
+import {document,detail,listDocuments,reorderDocuments,uploadedFile,assemble} from './documents.mjs';
 import {management} from './management-api.mjs';
 import {mutateDocument} from './management.mjs';
 import {requireMaster} from './masters.mjs';
@@ -168,6 +168,7 @@ export async function handle(req,segments){try{
   return response({total:Number(countRow?.total||0),items});
  }
  if(area==='documents'){
+  if(key==='reorder'&&method==='POST')return response(await reorderDocuments((await json(req))?.orderedIds,user,req));
   if(key==='export-register'&&method==='GET'){
    const list=await query("SELECT d.code,d.title,d.kind,d.department,d.category,d.active_version activeVersion,d.document_date documentDate,d.updated_at updatedAt,(SELECT v.revision FROM v2_versions v WHERE v.document_id=d.id AND v.number=d.active_version LIMIT 1) revision,"+reviewColumns+" FROM v2_documents d WHERE d.status='Aktif' ORDER BY d.category,d.code,d.title");
    const esc=v=>'"'+String(v??'').replaceAll('"','""').replace(/^[=+@-]/,"'$&")+'"';
