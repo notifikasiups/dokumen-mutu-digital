@@ -390,7 +390,7 @@ export function PolicyLembagaView({
                           <td style={{textAlign: 'center'}}>{idx + 1}</td>
                           <td>
                             <button type="button" className={w.docTitle} onClick={() => onOpen(doc.id)}>{doc.title}</button>
-                            <span className={w.subline}>Terakhir upload: {fmtDate(doc.updatedAt)} · Versi {doc.activeVersion}</span>
+                            <span className={w.subline}>Terakhir upload: {fmtDate(doc.updatedAt)}</span>
                           </td>
                           <td className={w.nowrap}>{/^DOC-[a-f0-9]{8}$/i.test(doc.code) ? 'Belum tercatat' : doc.code}</td>
                           <td>
