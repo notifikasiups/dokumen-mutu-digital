@@ -110,19 +110,19 @@ function Entries({slug,admin,back}:{slug:string;admin:boolean;back:()=>void}){
    </div>
    {list.loading&&!d?<p role="status" className={w.empty}>Memuat entri…</p>:list.error?<div role="alert" className={w.error}>{list.error}<button onClick={list.reload}>Coba lagi</button></div>:!filteredEntries.length?<p className={w.empty}>{entries.length?'Tidak ada entri yang cocok dengan pencarian/filter.':'Belum ada entri. Entri muncul di sini secara realtime setelah ada yang mengisi form di Zoho.'}</p>:<>
    <div className={w.tableScroll} data-record-region style={{maxHeight:'62vh',overflow:'auto',position:'relative'}}>
-    <table style={{borderCollapse:'separate',borderSpacing:0,fontSize:12.5}}>
+    <table style={{width:'max-content',minWidth:'100%',tableLayout:'auto',borderCollapse:'separate',borderSpacing:0,fontSize:12.5}}>
      <thead style={{position:'sticky',top:0,zIndex:3}}>
       <tr>
-       <th style={{position:'sticky',left:0,zIndex:4,background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:74}}>Aksi</th>
-       <th style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',whiteSpace:'nowrap'}}>Waktu Masuk</th>
-       {cols.map(c=><th key={c} style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:150,maxWidth:280}}>{c}</th>)}
+       <th style={{position:'sticky',left:0,zIndex:4,background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:76,whiteSpace:'nowrap'}}>Aksi</th>
+       <th style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:150,whiteSpace:'nowrap'}}>Waktu Masuk</th>
+       {cols.map(c=><th key={c} style={{background:'var(--surface-subtle)',borderRight:'1px solid var(--line)',borderBottom:'1px solid var(--line)',minWidth:180,maxWidth:280,whiteSpace:'normal'}}>{c}</th>)}
       </tr>
      </thead>
      <tbody>
       {filteredEntries.map(e=><tr key={e.id} aria-selected={selected?.id===e.id} onClick={()=>setSelected(e)} style={{cursor:'pointer'}}>
-       <td data-label="Aksi" style={{position:'sticky',left:0,zIndex:1,background:selected?.id===e.id?'var(--brand-soft)':'#fff',borderRight:'1px solid var(--line)'}}><button type="button" className={w.textButton} onClick={ev=>{ev.stopPropagation();setSelected(e);}}>Detail</button></td>
-       <td data-label="Waktu" className={s.nowrap}>{when(e.receivedAt)}</td>
-       {cols.map(c=>{const v=cell(e.payload[c]);return <td data-label={c} key={c} className={s.entryCell} title={v.length>80?v:undefined} style={{maxWidth:280}}>{v?v.length>80?v.slice(0,80)+'…':v:'–'}</td>;})}
+       <td data-label="Aksi" style={{position:'sticky',left:0,zIndex:1,background:selected?.id===e.id?'var(--brand-soft)':'#fff',borderRight:'1px solid var(--line)',whiteSpace:'nowrap'}}><button type="button" className={w.textButton} onClick={ev=>{ev.stopPropagation();setSelected(e);}}>Detail</button></td>
+       <td data-label="Waktu" className={s.nowrap} style={{minWidth:150,whiteSpace:'nowrap'}}>{when(e.receivedAt)}</td>
+       {cols.map(c=>{const v=cell(e.payload[c]);return <td data-label={c} key={c} className={s.entryCell} title={v.length>80?v:undefined} style={{minWidth:180,maxWidth:280,whiteSpace:'normal'}}>{v?v.length>80?v.slice(0,80)+'…':v:'–'}</td>;})}
       </tr>)}
      </tbody>
     </table>
