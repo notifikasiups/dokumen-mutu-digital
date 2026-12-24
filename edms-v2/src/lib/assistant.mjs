@@ -1,5 +1,5 @@
 import {query} from './db.mjs';
-import {reviewColumns, reviewStatusSql} from './document-review.mjs';
+import {reviewColumns, reviewStatusSql} from './review-schedule.mjs';
 
 function cleanTokens(text) {
   const stop = new Set([
