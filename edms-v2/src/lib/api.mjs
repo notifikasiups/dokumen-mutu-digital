@@ -1,4 +1,5 @@
 import {isPolicySection} from './register-category.mjs';
+import {askAssistant} from './assistant.mjs';
 import {assertVersionPair,inspectVersion} from './version-inspection.mjs';
 import {reviewStatusSql,reviewColumns,reviewFields} from './review-schedule.mjs';
 import {NextResponse} from 'next/server';
@@ -40,6 +41,10 @@ export async function handle(req,segments){try{
   const result=response({user:{id:u.id,username:u.username,fullName:u.fullName,role:u.role,bidang:u.bidang}});result.cookies.set(cookie(),await token({uid:u.id}),{httpOnly:true,secure:process.env.COOKIE_SECURE==='true'||url.protocol==='https:',sameSite:'lax',path:'/',maxAge:28800});await audit(null,u,req,'LOGIN');return result;
  }
  const user=await actor(req);
+ if(area==='assistant'&&method==='POST'){
+  const data=await json(req);
+  return response(await askAssistant(data?.question||'',user));
+ }
  if(area==='revision-history'){
   if(method==='GET'&&!key){
    const dept=url.searchParams.get('department')?.trim()||'';
