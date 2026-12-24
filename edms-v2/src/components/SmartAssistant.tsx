@@ -13,11 +13,18 @@ type DocCard = {
   reviewStatus: string;
 };
 
+type NavAction = {
+  label: string;
+  tab: string;
+  category?: string;
+};
+
 type Message = {
   id: string;
   role: 'user' | 'bot';
   text: string;
   documents?: DocCard[];
+  actions?: NavAction[];
   suggestions?: string[];
   time: string;
 };
@@ -56,7 +63,13 @@ const WELCOME: Message = {
   time: ''
 };
 
-export function SmartAssistant({onOpenDocument}: {onOpenDocument: (docId: string) => void}) {
+export function SmartAssistant({
+  onOpenDocument,
+  onNavigate
+}: {
+  onOpenDocument: (docId: string) => void;
+  onNavigate?: (tab: string, category?: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [input, setInput] = useState('');
@@ -90,6 +103,7 @@ export function SmartAssistant({onOpenDocument}: {onOpenDocument: (docId: string
           role: 'bot',
           text: d.answer || 'Tidak ada jawaban.',
           documents: d.documents || [],
+          actions: d.actions || [],
           suggestions: d.suggestions || [],
           time: nowTime()
         }
@@ -158,10 +172,11 @@ export function SmartAssistant({onOpenDocument}: {onOpenDocument: (docId: string
 
           <div className={s.chips} aria-label="Aksi cepat">
             <button type="button" className={s.chip} onClick={() => void sendQuestion('Cari prosedur')}>Cari Dokumen</button>
+            <button type="button" className={s.chip} onClick={() => void sendQuestion('Cek kesiapan audit')}>Kesiapan Audit</button>
             <button type="button" className={s.chip} onClick={() => void sendQuestion('Dokumen perlu direview')}>Status Review</button>
             <button type="button" className={s.chip} onClick={() => void sendQuestion('Statistik dokumen')}>Statistik</button>
             <button type="button" className={s.chip} onClick={() => void sendQuestion('Peraturan KAN')}>Peraturan</button>
-            <button type="button" className={s.chip} onClick={() => void sendQuestion('Panduan aplikasi')}>Panduan</button>
+            <button type="button" className={s.chip} onClick={() => void sendQuestion('Info Form Zoho')}>Form Zoho</button>
           </div>
 
           <div className={s.messages}>
@@ -189,6 +204,22 @@ export function SmartAssistant({onOpenDocument}: {onOpenDocument: (docId: string
                           Lihat
                         </button>
                       </div>
+                    ))}
+                  </div>
+                )}
+
+                {m.actions && m.actions.length > 0 && onNavigate && (
+                  <div style={{display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 9}}>
+                    {m.actions.map((act, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={s.chip}
+                        style={{background: '#0d7483', color: '#fff', borderColor: '#0d7483'}}
+                        onClick={() => { onNavigate(act.tab, act.category); setOpen(false); }}
+                      >
+                        {act.label} →
+                      </button>
                     ))}
                   </div>
                 )}
